@@ -103,12 +103,12 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
             val row = LayoutInflater.from(requireContext()).inflate(
                 R.layout.item_import_draft, container, false
             )
-            row.titleText.text = draft.cleanedTitle ?: draft.rawTitle
-            row.subtitleText.text = buildSubtitle(draft)
-            row.checkbox.isChecked = isSelected && !isDuplicate
-            row.checkbox.isEnabled = !isDuplicate
-            row.checkbox.tag = i
-            row.checkbox.setOnCheckedChangeListener { _, checked ->
+            row.itemTitle.text = draft.cleanedTitle ?: draft.rawTitle
+            row.itemSubtitle.text = buildSubtitle(draft)
+            row.itemCheckbox.isChecked = isSelected && !isDuplicate
+            row.itemCheckbox.isEnabled = !isDuplicate
+            row.itemCheckbox.tag = i
+            row.itemCheckbox.setOnCheckedChangeListener { _, checked ->
                 if (checked && !isDuplicate) {
                     selected.add(i)
                 } else {
@@ -118,8 +118,8 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
 
             // Color del título si es duplicado
             if (isDuplicate) {
-                row.titleText.setTextColor(
-                    requireContext().getColor(R.color.color_error)
+                row.itemTitle.setTextColor(
+                    requireContext().getColor(android.R.color.holo_red_light)
                 )
             }
 
@@ -162,8 +162,6 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
         toImport.forEach { it.asConfirmed() }
         dismiss()
 
-        // Notificar al llamante vía resultado
-        val resultIntent = androidx.fragment.app.FragmentActivity.requireActivity().intent
         // TODO: devolver lista de borradores confirmados para que el llamante los guarde
     }
 
@@ -177,7 +175,7 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
         fun newInstance(uris: List<String>): ImportAssistantDialogFragment {
             val fragment = ImportAssistantDialogFragment()
             val args = Bundle()
-            args.putStringArrayList("uris", uris.toMutableList())
+            args.putStringArrayList("uris", ArrayList(uris))
             fragment.arguments = args
             return fragment
         }
