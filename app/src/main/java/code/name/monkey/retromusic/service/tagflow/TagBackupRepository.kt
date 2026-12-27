@@ -161,7 +161,9 @@ class TagBackupRepository(
                     fieldKeyValueMap = snapshot.standardValues(),
                     artworkInfo = null,
                     replayGainExtraValues = snapshot.replayGainValues(),
-                    replayGainDeleteMissing = true
+                    replayGainDeleteMissing = true,
+                    extraFieldValues = snapshot.extraValues(),
+                    extraFieldDeleteMissing = true
                 )
                 if (TagWriter.writeTagsToFiles(context, info)) {
                     restored++

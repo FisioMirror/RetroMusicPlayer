@@ -9,5 +9,7 @@ class AudioTagInfo(
     val artworkInfo: ArtworkInfo?,
     val fileUris: List<Uri>? = null,
     val replayGainExtraValues: Map<String, String>? = null,
-    val replayGainDeleteMissing: Boolean = false
+    val replayGainDeleteMissing: Boolean = false,
+    val extraFieldValues: Map<String, String>? = null,
+    val extraFieldDeleteMissing: Boolean = false
 )

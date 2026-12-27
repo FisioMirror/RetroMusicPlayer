@@ -306,6 +306,10 @@ class BatchTagEditorActivity : AppCompatActivity() {
         val etYear = view.findViewById<android.widget.EditText>(R.id.et_batch_year)
         val etBpm = view.findViewById<android.widget.EditText>(R.id.et_batch_bpm)
         val etKey = view.findViewById<android.widget.EditText>(R.id.et_batch_key)
+        val etTrackTotal = view.findViewById<android.widget.EditText>(R.id.et_batch_track_total)
+        val etDiscTotal = view.findViewById<android.widget.EditText>(R.id.et_batch_disc_total)
+        val etRecordLabel = view.findViewById<android.widget.EditText>(R.id.et_batch_record_label)
+        val etLyricist = view.findViewById<android.widget.EditText>(R.id.et_batch_lyricist)
         val etComment = view.findViewById<android.widget.EditText>(R.id.et_batch_comment)
         val customFields = listOf(
             view.findViewById<android.widget.EditText>(R.id.et_batch_custom1),
@@ -329,6 +333,10 @@ class BatchTagEditorActivity : AppCompatActivity() {
             put(JaudioFieldKey.YEAR, etYear)
             put(JaudioFieldKey.BPM, etBpm)
             put(JaudioFieldKey.KEY, etKey)
+            put(JaudioFieldKey.TRACK_TOTAL, etTrackTotal)
+            put(JaudioFieldKey.DISC_TOTAL, etDiscTotal)
+            put(JaudioFieldKey.RECORD_LABEL, etRecordLabel)
+            put(JaudioFieldKey.LYRICIST, etLyricist)
             put(JaudioFieldKey.COMMENT, etComment)
             customFieldKeys.forEachIndexed { index, field ->
                 put(field, customFields[index])
@@ -354,6 +362,10 @@ class BatchTagEditorActivity : AppCompatActivity() {
         etYear.setText(firstTags[JaudioFieldKey.YEAR] ?: "")
         etBpm.setText(firstTags[JaudioFieldKey.BPM] ?: "")
         etKey.setText(firstTags[JaudioFieldKey.KEY] ?: "")
+        etTrackTotal.setText(firstTags[JaudioFieldKey.TRACK_TOTAL] ?: "")
+        etDiscTotal.setText(firstTags[JaudioFieldKey.DISC_TOTAL] ?: "")
+        etRecordLabel.setText(firstTags[JaudioFieldKey.RECORD_LABEL] ?: "")
+        etLyricist.setText(firstTags[JaudioFieldKey.LYRICIST] ?: "")
         etComment.setText(firstTags[JaudioFieldKey.COMMENT] ?: "")
         customFields.forEachIndexed { index, editText ->
             editText.setText(firstTags[customFieldKeys[index]] ?: "")
@@ -712,7 +724,9 @@ class BatchTagEditorActivity : AppCompatActivity() {
                         fieldKeyValueMap = snapshot.standardValues(),
                         artworkInfo = null,
                         replayGainExtraValues = snapshot.replayGainValues(),
-                        replayGainDeleteMissing = true
+                        replayGainDeleteMissing = true,
+                        extraFieldValues = snapshot.extraValues(),
+                        extraFieldDeleteMissing = true
                     )
                     if (TagWriter.writeTagsToFiles(this@BatchTagEditorActivity, info)) {
                         restored++
@@ -763,7 +777,9 @@ class BatchTagEditorActivity : AppCompatActivity() {
                         artworkInfo = null,
                         fileUris = listOf(uri),
                         replayGainExtraValues = snapshot.replayGainValues(),
-                        replayGainDeleteMissing = true
+                        replayGainDeleteMissing = true,
+                        extraFieldValues = snapshot.extraValues(),
+                        extraFieldDeleteMissing = true
                     )
                     val files = TagWriter.writeTagsToFilesR(this@BatchTagEditorActivity, info)
                     val cache = files.firstOrNull() ?: continue
@@ -817,6 +833,10 @@ class BatchTagEditorActivity : AppCompatActivity() {
         JaudioFieldKey.ALBUM -> "Álbum"
         JaudioFieldKey.GENRE -> "Género"
         JaudioFieldKey.YEAR -> "Año"
+        JaudioFieldKey.TRACK_TOTAL -> "Total de canciones"
+        JaudioFieldKey.DISC_TOTAL -> "Total de discos"
+        JaudioFieldKey.RECORD_LABEL -> "Compañía discográfica"
+        JaudioFieldKey.LYRICIST -> "Letrista"
         JaudioFieldKey.BPM -> "BPM"
         JaudioFieldKey.KEY -> "Tonalidad"
         JaudioFieldKey.COMMENT -> "Comentario"
@@ -857,6 +877,10 @@ class BatchTagEditorActivity : AppCompatActivity() {
             JaudioFieldKey.ALBUM,
             JaudioFieldKey.GENRE,
             JaudioFieldKey.YEAR,
+            JaudioFieldKey.TRACK_TOTAL,
+            JaudioFieldKey.DISC_TOTAL,
+            JaudioFieldKey.RECORD_LABEL,
+            JaudioFieldKey.LYRICIST,
             JaudioFieldKey.BPM,
             JaudioFieldKey.KEY,
             JaudioFieldKey.COMMENT,

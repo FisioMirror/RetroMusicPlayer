@@ -7,6 +7,18 @@
     <string name="tag_automation_semi">Semiautomático: elegir candidata</string>
     <string name="tag_automation_choose">Elegir candidata</string>
     <string name="tag_automation_undo">Deshacer</string>
+    <string name="tag_automation_skip">Saltar</string>
+    <string name="tag_automation_include_tagged">Incluir canciones previamente etiquetadas</string>
+    <string name="tag_automation_current">%1$s — %2$s · %3$s</string>
+    <string name="tag_automation_progress">Canción %1$d de %2$d</string>
+    <string name="tag_automation_filter_all">Todas las canciones</string>
+    <string name="tag_automation_filter_missing_cover">Falta la portada del álbum</string>
+    <string name="tag_automation_filter_missing_tag">Faltan título, artista o álbum</string>
+    <string-array name="tag_automation_filters">
+        <item>@string/tag_automation_filter_all</item>
+        <item>@string/tag_automation_filter_missing_cover</item>
+        <item>@string/tag_automation_filter_missing_tag</item>
+    </string-array>
     <string name="tag_automation_keys_missing">Configurá la key de AcoustID antes de escanear.</string>
     <string name="tag_automation_configure">Configurar AcoustID</string>
     <string name="tag_automation_app_key">Key de aplicación</string>

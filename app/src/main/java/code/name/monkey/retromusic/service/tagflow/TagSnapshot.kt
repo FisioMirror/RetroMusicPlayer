@@ -26,6 +26,7 @@ data class TagSnapshot(
     val path: String,
     val fields: List<TagFieldSnapshot>,
     val replayGainFields: List<TagFieldSnapshot> = emptyList(),
+    val extraFields: List<TagFieldSnapshot> = emptyList(),
     val createdAt: Long = System.currentTimeMillis()
 ) {
     fun standardValues(): Map<FieldKey, String> = fields.mapNotNull { field ->
@@ -35,6 +36,9 @@ data class TagSnapshot(
 
     fun replayGainValues(): Map<String, String> =
         replayGainFields.associate { it.key to it.value }
+
+    fun extraValues(): Map<String, String> =
+        extraFields.associate { it.key to it.value }
 }
 
 private data class TagSnapshotFile(
@@ -53,6 +57,10 @@ object TagSnapshotCapture {
         FieldKey.GENRE,
         FieldKey.TRACK,
         FieldKey.DISC_NO,
+        FieldKey.TRACK_TOTAL,
+        FieldKey.DISC_TOTAL,
+        FieldKey.RECORD_LABEL,
+        FieldKey.LYRICIST,
         FieldKey.LYRICS,
         FieldKey.BPM,
         FieldKey.KEY,
@@ -80,7 +88,8 @@ object TagSnapshotCapture {
             TagSnapshot(
                 path = file.absolutePath,
                 fields = standardFields.map { field -> readStandardField(tag, field) },
-                replayGainFields = replayGainFields.map { key -> readReplayGainField(tag, key) }
+                replayGainFields = replayGainFields.map { key -> readExtraField(tag, key) },
+                extraFields = listOf("COPYRIGHT").map { key -> readExtraField(tag, key) }
             )
         } catch (e: Exception) {
             logE("No se pudo crear snapshot de tags (${e.javaClass.simpleName})")
@@ -93,7 +102,7 @@ object TagSnapshotCapture {
         return TagFieldSnapshot(field.name, value.orEmpty(), value != null)
     }
 
-    private fun readReplayGainField(tag: Tag, key: String): TagFieldSnapshot {
+    private fun readExtraField(tag: Tag, key: String): TagFieldSnapshot {
         val candidates = listOf(key, key.lowercase(), "----:com.apple.iTunes:${key.lowercase()}")
         for (candidate in candidates) {
             val value = runCatching { tag.getFirst(candidate) }.getOrNull()
@@ -170,7 +179,13 @@ class TagSnapshotStore(context: Context) {
                 if (!isValidSnapshotPath(path) || suspiciousVaultPath(path)) return@mapNotNull null
                 val fields = snapshot.fields.orEmpty().filter { it.key.isNotBlank() }
                 val replayGain = snapshot.replayGainFields.orEmpty().filter { it.key.isNotBlank() }
-                snapshot.copy(path = path, fields = fields, replayGainFields = replayGain)
+                val extra = snapshot.extraFields.orEmpty().filter { it.key.isNotBlank() }
+                snapshot.copy(
+                    path = path,
+                    fields = fields,
+                    replayGainFields = replayGain,
+                    extraFields = extra
+                )
             }
         } catch (e: Exception) {
             logE("Snapshot de tags ilegible (${e.javaClass.simpleName})")

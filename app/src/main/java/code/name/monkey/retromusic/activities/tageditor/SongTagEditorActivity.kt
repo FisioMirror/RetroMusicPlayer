@@ -157,6 +157,11 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         binding.yearText.appHandleColor().doAfterTextChanged { dataChanged() }
         binding.trackNumberText.appHandleColor().doAfterTextChanged { dataChanged() }
         binding.discNumberText.appHandleColor().doAfterTextChanged { dataChanged() }
+        binding.trackTotalText?.appHandleColor()?.doAfterTextChanged { dataChanged() }
+        binding.discTotalText?.appHandleColor()?.doAfterTextChanged { dataChanged() }
+        binding.recordLabelText?.appHandleColor()?.doAfterTextChanged { dataChanged() }
+        binding.lyricistText?.appHandleColor()?.doAfterTextChanged { dataChanged() }
+        binding.copyrightText?.appHandleColor()?.doAfterTextChanged { dataChanged() }
         binding.lyricsText.appHandleColor().doAfterTextChanged { dataChanged() }
         binding.songComposerText.appHandleColor().doAfterTextChanged { dataChanged() }
         binding.bpmText?.appHandleColor()?.doAfterTextChanged { dataChanged() }
@@ -183,6 +188,11 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         binding.yearText.setText(songYear)
         binding.trackNumberText.setText(trackNumber)
         binding.discNumberText.setText(discNumber)
+        binding.trackTotalText?.setText(trackTotal)
+        binding.discTotalText?.setText(discTotal)
+        binding.recordLabelText?.setText(recordLabel)
+        binding.lyricistText?.setText(lyricist)
+        binding.copyrightText?.setText(copyright)
         binding.lyricsText.setText(lyrics)
         binding.songComposerText.setText(composer)
         binding.bpmText?.setText(bpm)
@@ -244,6 +254,30 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         fieldKeyValueMap[FieldKey.YEAR] = binding.yearText.text.toString()
         fieldKeyValueMap[FieldKey.TRACK] = binding.trackNumberText.text.toString()
         fieldKeyValueMap[FieldKey.DISC_NO] = binding.discNumberText.text.toString()
+        addAdvancedField(
+            FieldKey.TRACK_TOTAL,
+            binding.trackTotalText?.text?.toString().orEmpty(),
+            trackTotal,
+            fieldKeyValueMap
+        )
+        addAdvancedField(
+            FieldKey.DISC_TOTAL,
+            binding.discTotalText?.text?.toString().orEmpty(),
+            discTotal,
+            fieldKeyValueMap
+        )
+        addAdvancedField(
+            FieldKey.RECORD_LABEL,
+            binding.recordLabelText?.text?.toString().orEmpty(),
+            recordLabel,
+            fieldKeyValueMap
+        )
+        addAdvancedField(
+            FieldKey.LYRICIST,
+            binding.lyricistText?.text?.toString().orEmpty(),
+            lyricist,
+            fieldKeyValueMap
+        )
         fieldKeyValueMap[FieldKey.LYRICS] = binding.lyricsText.text.toString()
         fieldKeyValueMap[FieldKey.ALBUM_ARTIST] = binding.albumArtistText.text.toString()
         fieldKeyValueMap[FieldKey.COMPOSER] = binding.songComposerText.text.toString()
@@ -309,6 +343,11 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             }
             replayGainExtraValues["REPLAYGAIN_TRACK_PEAK"] = peakNormalizado
         }
+        val extraFieldValues = mutableMapOf<String, String>()
+        val copyrightInput = binding.copyrightText?.text?.toString().orEmpty()
+        if (copyrightInput.isNotBlank() || !copyright.isNullOrBlank()) {
+            extraFieldValues["COPYRIGHT"] = copyrightInput
+        }
         writeValuesToFiles(
             fieldKeyValueMap,
             when {
@@ -316,7 +355,8 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 albumArtBitmap == null -> null
                 else -> ArtworkInfo(id, albumArtBitmap!!)
             },
-            replayGainExtraValues
+            replayGainExtraValues,
+            extraFieldValues
         )
     }
 

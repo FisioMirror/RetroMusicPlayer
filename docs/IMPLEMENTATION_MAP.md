@@ -3,6 +3,7 @@
 **Fecha:** 21-dic-2026 (revisión 26-dic-2026: ver “Plan revisado 26-dic-2026” al final, con `docs/research/08-inventario-ampliado-usuario.md` y `09-matriz-interconexiones.md`). **Fuente de verdad de estado:** `FEATURE_INVENTORY.md`. Este documento responde *cómo* implementar y *cómo maximizar* cada función.
 **Regla:** cada función tiene su ruta más eficiente (investigada 21-dic-2026) y una lista de mejoras para sacarle el mayor provecho.
 **Leyenda esfuerzo:** 🟢 bajo · 🟡 medio · 🔴 alto. **Prioridad:** P1 (núcleo TagFlow) · P2 (alto valor) · P3 (complemento).
+**Referencia de capturas AutomaTag:** `docs/research/10-automatag-capturas.md`.
 
 ---
 
@@ -39,10 +40,10 @@
 | A1 | Limpieza de títulos | jaudiotagger batch + regex (`TitleCleaner`, quita `(Official Video)`, `[LYRICS]`, `320kbps`, `HD`, `Official Audio`) | **Implementado**: botón «Limpiar títulos» en `BatchTagEditorActivity` con preview y undo por snapshot; patrones configurables queda como mejora | ✅ · 🟢 |
 | A2 | Corregir artista | AcoustID fingerprint + coincidencia exacta del título y score ≥85% | Aviso revisable en el editor y revisión en lote con Aplicar/Descartar; los rechazos persisten en `ArtistMismatchDismissStore` y se filtran en escaneos posteriores. Sin escritura automática | ✅ · 🟡 |
 | A3 | Álbum/año/track/disco | MusicBrainz release-group por MBID; fallback Deezer/iTunes | Auto-rellenar campos vacíos desde el mejor match; normalizar año/track | ✅/🟡 |
-| A4 | **Editor avanzado** | jaudiotagger: campos existentes + ReplayGain (`TXXX:replaygain_track_gain`), BPM (`TXXX:TBPM`/`TBPM`), comment, custom (`FieldKey` extra) | **Batch + diff/preview + undo implementados** (`BatchTagEditorActivity`); el lote cubre título, artista, álbum, género, año, BPM, tonalidad (KEY), comentario y CUSTOM1–5. ReplayGain está en el editor individual; ReplayGain en lote y aplicación semiautomática con umbral siguen pendientes | 🚧 · 🟡 |
+| A4 | **Editor avanzado** | jaudiotagger: campos existentes + ReplayGain (`TXXX:replaygain_track_gain`), BPM (`TXXX:TBPM`/`TBPM`), comment, custom (`FieldKey` extra) | **Batch + diff/preview + undo implementados** (`BatchTagEditorActivity`); el lote cubre título, artista, álbum, género, año, BPM, tonalidad (KEY), comentario y CUSTOM1–5. ReplayGain está en el editor individual; el lote agrega total de pistas/discos, discográfica y letrista, vaciado explícito y snapshots persistentes. Derechos de autor está en individual con manejo de campo extra. La automatización tiene filtros, progreso y Saltar; ReplayGain en lote sigue pendiente | 🚧 · 🟡 |
 | A5 | Portadas máxima calidad | CAA `coverartarchive.org/release/{mbid}/front-500` → Deezer `cover_xl` (1000px) → iTunes (600/1000px) | Cadena de fallback automática; resize; quitar portada; desde galería; cache disco TTL (pendiente, I5) | ✅ · 🟡 |
 | A6 | Portadas artista/fondos/logos | Fanart.tv `webservice.fanart.tv/v3/music/{mbid}` (key gratis) | Requiere MBID; opcional; TheAudioDB respaldo | 💡 · 🟡 |
-| A7 | Backup/undo de tags | Snapshot de tags antes de escribir en `BatchTagEditorActivity` | **Parcial**: undo por archivo en el editor por lotes (también en limpieza de títulos); falta undo en el editor individual y backup de tags | 🚧 · 🟢 |
+| A7 | Backup/undo de tags | Snapshot de tags antes de escribir en `BatchTagEditorActivity` | **Undo persistente implementado**: `TagSnapshotStore` (`filesDir/tag_undo.json`, JSON atómico) conserva campos, ausencias, ReplayGain y extras; se integra en backup, lote y automatización. El undo individual sigue usando snapshot en memoria | 🚧 · 🟢 |
 | A8 | SAF Android 10+ | `TagWriter.writeTagsToFilesR` (`MediaStore.createWriteRequest` en R+); `SAFUtil` existe | Escribir por SAF cuando el path no es accesible (hoy solo el editor de letras usa SAF); plan B: fork `jaudiotagger-kt` | 🚧 · 🟡 |
 | A9 | Previews de audio | Deezer `preview` 30s / iTunes `previewUrl` | Reproducir preview para confirmar el match antes de aplicar | 💡 · 🟢 |
 
@@ -74,7 +75,7 @@
 | C2 | **IA (género/mood/instrumentos)** | **MediaPipe Tasks Audio** `com.google.mediapipe:tasks-audio:1.5.0` + YAMNet `yamnet.tflite` (~4 MB, 521 clases AudioSet). Modelo **descargable** (`AudioModelDownloader` → `filesDir/models/`, SHA-256 verificado; no va en el APK) | **Implementado**: `AudioTagService` + `YamnetLabelMap` + botón «Analizar audio con IA» en el editor y descarga en Ajustes → DJ IA; minSdk 28 (degrada con aviso en <28) | ✅ · 🔴 |
 | C3 | Reconocimiento del entorno | `AudioRecord` (mic) o `AudioPlaybackCapture` (API 29+) | Botón "reconocer" que graba ~10s; permiso `RECORD_AUDIO`; opt-in | 💡 · 🔴 |
 | C4 | Dedup por huella | Chromaprint (C1) + **distancia Hamming** entre fingerprints (`FingerprintDecoder`, umbral 0.30) | **Implementado**: `DuplicateScanRepository` + `DuplicateScanActivity` (menú ⋮), cancelación cooperativa; nunca borra ni mueve (Regla 9) | ✅ · 🟡 |
-| C5 | Archivos sin metadata | Flujo C1→AcoustID→MB para "no match" | **Implementado**: `AudioIdentifyActivity` encola los "sin coincidencia" en `PendingTagQueueRepository` (JSON atómico, tope 500), muestra la bandeja persistente y abre el editor; mantener presionada quita con confirmación. Falta reintento automático con IA (C2) | 🚧 · 🟡 |
+| C5 | Archivos sin metadata | Flujo C1→AcoustID→MB para "no match" | **Implementado**: `AudioIdentifyActivity` encola los "sin coincidencia" en `PendingTagQueueRepository` (JSON atómico, tope 500), muestra la bandeja persistente y abre el editor; mantener presionada quita con confirmación. **Automatización cableada**: `TagAutomationActivity` desde Identify, con candidatas, umbral, filtros, progreso, Saltar, backup y deshacer; las no coincidencias quedan en la cola C5 | 🚧 · 🟡 |
 | C6 | Artista erróneo | AcoustID identifica por huella; discrepancia de artista solo si coincide título y score ≥85% | Sugerir artista alternativo en el editor y esperar confirmación; análisis completo de biblioteca sigue pendiente | 🚧 · 🟡 |
 
 **Dependencias C (a agregar):**

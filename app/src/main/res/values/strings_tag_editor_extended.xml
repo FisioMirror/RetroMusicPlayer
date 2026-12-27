@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tag_track_total">Total de canciones</string>
+    <string name="tag_disc_total">Total de discos</string>
+    <string name="tag_record_label">Compañía discográfica</string>
+    <string name="tag_lyricist">Letrista</string>
+    <string name="tag_copyright">Derechos de autor</string>
+    <string name="tag_editor_paste_artwork_url">Pegar URL de portada</string>
+    <string name="tag_editor_artwork_url_hint">https://…/portada.jpg</string>
+    <string name="tag_editor_artwork_url_invalid">Ingresá una URL HTTP o HTTPS válida.</string>
+</resources>

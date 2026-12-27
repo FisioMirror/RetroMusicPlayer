@@ -50,6 +50,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.koin.android.ext.android.inject
 import java.io.File
@@ -66,6 +67,7 @@ class TagAutomationActivity : AppCompatActivity() {
     private val adapter = AutomationAdapter()
     private var scanJob: Job? = null
     private var rows: List<AutomationRow> = emptyList()
+    private var currentRowIndex = 0
     private var semiMode = false
     private var pendingSafPairs: List<Pair<Uri, File>> = emptyList()
     private var pendingSafProposals: List<TagAutomationProposal> = emptyList()
@@ -98,6 +100,7 @@ class TagAutomationActivity : AppCompatActivity() {
             setScanning(false)
             binding.tvStatus.text = getString(R.string.tag_automation_cancelled)
         }
+        binding.btnSkip.setOnClickListener { skipCurrentRow() }
         binding.btnUndo.setOnClickListener { confirmUndo() }
         updateUndoButton()
     }
@@ -108,13 +111,17 @@ class TagAutomationActivity : AppCompatActivity() {
         semiMode = mode == TagAutomationMode.SEMI_AUTOMATIC
         scanJob?.cancel()
         rows = emptyList()
+        currentRowIndex = 0
         adapter.submit(emptyList())
+        updateCurrentRow()
+        val includeTagged = binding.includeTagged.isChecked
+        val filter = binding.filter.selectedItemPosition
         setScanning(true)
         scanJob = lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val songs = songRepository.songs()
-                    .filter(::isMissingMetadata)
                     .filterNot { isVault(it) }
+                    .filter { matchesAutomationFilter(it, filter, includeTagged) }
                     .take(MAX_SCAN_SONGS)
                 if (songs.isEmpty()) {
                     withContext(Dispatchers.Main) {
@@ -197,7 +204,40 @@ class TagAutomationActivity : AppCompatActivity() {
     private fun showSemiResult(scanRows: List<AutomationRow>) {
         val withCandidates = scanRows.count { it.candidates.isNotEmpty() }
         binding.tvStatus.text = getString(R.string.tag_automation_found, withCandidates)
+        currentRowIndex = 0
         adapter.submit(scanRows)
+        updateCurrentRow()
+    }
+
+    private fun skipCurrentRow() {
+        if (!semiMode || rows.isEmpty()) return
+        val index = currentRowIndex.coerceIn(rows.indices)
+        rows = rows.filterIndexed { indexIt, _ -> indexIt != index }
+        if (currentRowIndex >= rows.size) currentRowIndex = 0
+        adapter.submit(rows)
+        updateCurrentRow()
+    }
+
+    private fun updateCurrentRow() {
+        if (!semiMode || rows.isEmpty()) {
+            binding.tvCurrent.text = ""
+            binding.tvProgress.text = ""
+            binding.btnSkip.visibility = View.GONE
+            return
+        }
+        val row = rows[currentRowIndex.coerceIn(rows.indices)]
+        binding.tvCurrent.text = getString(
+            R.string.tag_automation_current,
+            row.song.title,
+            row.song.artistName,
+            row.song.albumName
+        )
+        binding.tvProgress.text = getString(
+            R.string.tag_automation_progress,
+            currentRowIndex + 1,
+            rows.size
+        )
+        binding.btnSkip.visibility = View.VISIBLE
     }
 
     private fun buildProposals(
@@ -390,7 +430,10 @@ class TagAutomationActivity : AppCompatActivity() {
             showToast(R.string.could_not_write_tags_to_file, Toast.LENGTH_LONG)
             return
         }
-        lifecycleScope.launch { finishApplied(proposals, emptyList()) }
+        lifecycleScope.launch {
+            TagWriter.scan(this@TagAutomationActivity, proposals.map { it.path })
+            finishApplied(proposals, emptyList())
+        }
     }
 
     private suspend fun finishApplied(
@@ -405,7 +448,9 @@ class TagAutomationActivity : AppCompatActivity() {
         val successfulIds = successful.map { it.songId }.toSet()
         withContext(Dispatchers.Main) {
             rows = rows.filterNot { it.song.id in successfulIds }
+            if (currentRowIndex >= rows.size) currentRowIndex = 0
             adapter.submit(rows)
+            updateCurrentRow()
             binding.tvStatus.text = getString(
                 R.string.tag_automation_applied,
                 successful.size,
@@ -516,6 +561,22 @@ class TagAutomationActivity : AppCompatActivity() {
         track.title ?: "?",
         track.artist ?: "?"
     )
+
+    private fun matchesAutomationFilter(
+        song: Song,
+        filter: Int,
+        includeTagged: Boolean
+    ): Boolean = when (filter) {
+        1 -> !hasCover(song)
+        2 -> isMissingMetadata(song)
+        else -> includeTagged || isMissingMetadata(song)
+    }
+
+    private fun hasCover(song: Song): Boolean = try {
+        AudioFileIO.read(File(song.data)).tag?.firstArtwork != null
+    } catch (e: Exception) {
+        false
+    }
 
     private fun isMissingMetadata(song: Song): Boolean {
         fun incomplete(value: String) = value.isBlank() ||

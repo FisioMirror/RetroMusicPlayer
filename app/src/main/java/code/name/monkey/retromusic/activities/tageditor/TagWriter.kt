@@ -37,6 +37,7 @@ import org.jaudiotagger.tag.id3.ID3v23Frame
 import org.jaudiotagger.tag.id3.ID3v23Tag
 import org.jaudiotagger.tag.id3.ID3v24Frame
 import org.jaudiotagger.tag.id3.ID3v24Tag
+import org.jaudiotagger.tag.id3.framebody.FrameBodyTCOP
 import org.jaudiotagger.tag.id3.framebody.FrameBodyTXXX
 import org.jaudiotagger.tag.vorbiscomment.VorbisCommentTag
 import java.io.File
@@ -172,6 +173,13 @@ class TagWriter {
                             } else {
                                 escribirCamposReplayGain(tag, info.replayGainExtraValues)
                             }
+                        }
+                        if (info.extraFieldValues != null) {
+                            escribirCamposExtra(
+                                tag,
+                                info.extraFieldValues,
+                                info.extraFieldDeleteMissing
+                            )
                         }
                         // ----- Letras sincronizadas: escribe/limpia SYLT solo si el texto cambió -----
                         actualizarSylt(
@@ -316,6 +324,13 @@ class TagWriter {
                                 escribirCamposReplayGain(tag, info.replayGainExtraValues)
                             }
                         }
+                        if (info.extraFieldValues != null) {
+                            escribirCamposExtra(
+                                tag,
+                                info.extraFieldValues,
+                                info.extraFieldDeleteMissing
+                            )
+                        }
                         // ----- Letras sincronizadas: escribe/limpia SYLT solo si el texto cambió -----
                         actualizarSylt(
                             tag,
@@ -399,6 +414,48 @@ class TagWriter {
                     }
                 } catch (e: Exception) {
                     Log.e("TagWriter", "No se pudo escribir ReplayGain $clave", e)
+                }
+            }
+        }
+
+        private fun escribirCamposExtra(
+            tag: org.jaudiotagger.tag.Tag,
+            valores: Map<String, String>,
+            deleteMissing: Boolean
+        ) {
+            for ((clave, valor) in valores) {
+                try {
+                    if (clave == "COPYRIGHT") {
+                        when (tag) {
+                            is AbstractID3v2Tag -> {
+                                if (valor.isEmpty() && deleteMissing) {
+                                    runCatching { tag.removeFrame("TCOP") }
+                                } else if (valor.isNotEmpty()) {
+                                    val frame = when (tag) {
+                                        is ID3v23Tag -> ID3v23Frame("TCOP")
+                                        else -> ID3v24Frame("TCOP")
+                                    }
+                                    frame.setBody(FrameBodyTCOP(0, valor))
+                                    tag.setField(frame)
+                                }
+                            }
+                            is VorbisCommentTag -> {
+                                if (valor.isEmpty() && deleteMissing) {
+                                    runCatching { tag.deleteField("COPYRIGHT") }
+                                } else if (valor.isNotEmpty()) {
+                                    tag.setField("COPYRIGHT", valor)
+                                }
+                            }
+                        }
+                    } else if (tag is VorbisCommentTag) {
+                        if (valor.isEmpty() && deleteMissing) {
+                            runCatching { tag.deleteField(clave) }
+                        } else if (valor.isNotEmpty()) {
+                            tag.setField(clave, valor)
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("TagWriter", "No se pudo escribir el campo extra $clave", e)
                 }
             }
         }

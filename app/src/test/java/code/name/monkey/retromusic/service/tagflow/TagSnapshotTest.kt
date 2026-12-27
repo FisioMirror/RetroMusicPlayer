@@ -37,6 +37,7 @@ class TagSnapshotTest {
         assertEquals(snapshot, restored)
         assertEquals("", restored.standardValues().getValue(FieldKey.TITLE))
         assertEquals("", restored.replayGainValues().getValue("REPLAYGAIN_TRACK_GAIN"))
+        assertEquals("", restored.extraValues().getValue("COPYRIGHT"))
     }
 
     @Test
@@ -64,6 +65,9 @@ class TagSnapshotTest {
         ),
         replayGainFields = listOf(
             TagFieldSnapshot("REPLAYGAIN_TRACK_GAIN", value = "", present = false)
+        ),
+        extraFields = listOf(
+            TagFieldSnapshot("COPYRIGHT", value = "", present = false)
         ),
         createdAt = 123L
     )
