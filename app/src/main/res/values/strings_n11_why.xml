@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- N11: ¿Por qué suena esta canción? -->
+    <string name="action_why_playing">¿Por qué suena?</string>
+    <string name="why_song_line">%1$s · %2$s</string>
+    <string name="why_playing_title">¿Por qué suena esto?</string>
+    <string name="why_playing_section_history">Tu historia con esta canción</string>
+    <string name="why_playing_section_taste">Encaja con tu gusto</string>
+    <string name="why_playing_section_transition">Viene después de la anterior</string>
+    <string name="why_playing_section_sound">Cómo suena</string>
+    <string name="why_playing_more_like_this">Más como esta</string>
+    <string name="why_playing_add_similar">Sumar parecidas a la cola</string>
+    <string name="why_playing_dismiss">No me la recomiendes</string>
+    <string name="why_playing_undismiss">Volver a recomendarla</string>
+    <string name="why_playing_dismissed_toast">Listo, el DJ no la va a recomendar.</string>
+    <string name="why_playing_undismissed_toast">Vuelve a estar entre las recomendaciones.</string>
+    <string name="why_playing_no_similar">No encontré canciones parecidas todavía. Analizá la biblioteca desde el DJ para mejorar las sugerencias.</string>
+    <string name="why_playing_queued">%d canciones parecidas en la cola.</string>
+    <string name="why_playing_nothing">Nada sonando ahora.</string>
+    <string name="why_playing_error">No pude armar la explicación.</string>
+
+    <string name="why_first_time">Es la primera vez que la escuchás 🎉</string>
+    <plurals name="why_play_count">
+        <item quantity="one">La escuchaste %d vez este año</item>
+        <item quantity="other">La escuchaste %d veces este año</item>
+    </plurals>
+    <string name="why_completion_rate">La terminás el %d%% de las veces</string>
+    <plurals name="why_often_skipped">
+        <item quantity="one">La saltaste %d vez: quizás no es para este momento</item>
+        <item quantity="other">La saltaste %d veces: quizás no es para este momento</item>
+    </plurals>
+    <string name="why_last_played_today">La última vez fue hoy</string>
+    <plurals name="why_last_played_days">
+        <item quantity="one">La última vez fue hace %d día</item>
+        <item quantity="other">La última vez fue hace %d días</item>
+    </plurals>
+    <string name="why_on_repeat">En repetición: %d veces hoy</string>
+    <string name="why_top_artist">%2$s es tu artista n.º %1$d</string>
+    <string name="why_top_genre">%2$s es tu género n.º %1$d</string>
+    <string name="why_day_part">Solés escuchar a este artista %s</string>
+    <string name="why_day_part_madrugada">de madrugada</string>
+    <string name="why_day_part_manana">a la mañana</string>
+    <string name="why_day_part_tarde">a la tarde</string>
+    <string name="why_day_part_noche">a la noche</string>
+    <string name="why_dismissed">La marcaste como «no me la recomiendes»</string>
+    <string name="why_same_album">Sigue el mismo álbum</string>
+    <string name="why_same_artist">Mismo artista que la anterior</string>
+    <string name="why_bpm_close">Tempo casi igual (%s BPM)</string>
+    <string name="why_bpm_jump">Cambio de tempo marcado (%s BPM)</string>
+    <string name="why_energy_up">Sube la energía</string>
+    <string name="why_energy_down">Baja la energía</string>
+    <string name="why_energy_same">Mantiene la energía</string>
+    <string name="why_same_mood">Mismo ánimo: %s</string>
+    <string name="why_similarity">Parecido con la anterior: %d%%</string>
+    <string name="why_bpm">%d BPM</string>
+    <string name="why_key">Tonalidad %s</string>
+    <string name="why_energy">Energía %d/100</string>
+    <string name="why_mood">Ánimo: %s</string>
+    <string name="why_genre">Género: %s</string>
+    <string name="why_not_analyzed">Todavía sin análisis de audio (DJ → Analizar).</string>
+    <string name="why_loudness">Volumen normalizado %1$+.1f dB (%2$s)</string>
+    <string name="why_loudness_track">ReplayGain de pista</string>
+    <string name="why_loudness_album">ReplayGain de álbum</string>
+    <string name="why_loudness_r128">R128</string>
+    <string name="why_loudness_measured">loudness medido</string>
+    <string name="why_loudness_untagged">sin datos</string>
+</resources>

@@ -211,6 +211,12 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
                 return true
             }
 
+            R.id.action_why_playing -> {
+                code.name.monkey.retromusic.dialogs.NowPlayingInsightDialog()
+                    .show(parentFragmentManager, code.name.monkey.retromusic.dialogs.NowPlayingInsightDialog.TAG)
+                return true
+            }
+
             R.id.action_set_as_ringtone -> {
                 requireContext().run {
                     if (RingtoneManager.requiresDialog(this)) {
