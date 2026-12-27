@@ -208,6 +208,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         }
 
         setupAudioAi()
+        setupLibraryHealth()
         setupNvidiaAi()
         setupElevenLabs()
     }
@@ -296,6 +297,18 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         CapsuleInvalidReason.UNSUPPORTED_SCHEMA -> R.string.dj_capsula_error_schema
         CapsuleInvalidReason.VAULT_FORBIDDEN -> R.string.dj_capsula_error_vault_forbidden
         CapsuleInvalidReason.MISSING_FIELDS -> R.string.dj_capsula_error_missing_fields
+    }
+
+    /** DJ-D2 — abre el scanner adicional de solo lectura de la biblioteca. */
+    private fun setupLibraryHealth() {
+        findPreference<Preference>(KEY_LIBRARY_HEALTH_OPEN)?.setOnPreferenceClickListener {
+            startActivity(
+                code.name.monkey.retromusic.activities.LibraryHealthActivity.intent(
+                    requireContext()
+                )
+            )
+            true
+        }
     }
 
     /**
@@ -875,6 +888,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         const val KEY_AUDIO_STATUS = "audio_ai_status"
         const val KEY_AUDIO_DOWNLOAD = "audio_ai_download"
         const val KEY_AUDIO_REMOVE = "audio_ai_remove"
+        const val KEY_LIBRARY_HEALTH_OPEN = "library_health_open"
         const val KEY_NVIDIA_AI = "nvidia_ai_metadata"
 
         // DJ-V-C — ElevenLabs (opt-in, API de nube).

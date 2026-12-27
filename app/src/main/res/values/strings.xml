@@ -1116,4 +1116,24 @@
     <string name="stats_top_genres">Top géneros</string>
     <string name="stats_emotions_title">Emociones</string>
     <string name="stats_emotions_empty">No hay emociones para mostrar en este período.</string>
+
+    <!-- DJ-D2 — scanner adicional de solo lectura de la biblioteca -->
+    <string name="library_health_title">Radar de salud adicional</string>
+    <string name="library_health_open_summary">Detecta bitrate bajo, portadas de baja resolución, nombres sucios y archivos dañados. Solo lectura: no modifica nada.</string>
+    <string name="library_health_scanning">Analizando biblioteca…</string>
+    <string name="library_health_done">Análisis completo</string>
+    <string name="library_health_summary">%1$d canciones · %2$d críticos · %3$d advertencias · %4$d info</string>
+    <string name="library_health_no_issues">¡No se encontraron problemas! Tu biblioteca está en buen estado.</string>
+    <string name="library_health_error">No se pudo completar el análisis: %1$s</string>
+    <string name="library_health_limited">Mostrando los primeros %1$d problemas. El resumen incluye el total.</string>
+    <string name="library_health_severity_critical">CRÍTICO</string>
+    <string name="library_health_severity_warning">ADVERTENCIA</string>
+    <string name="library_health_severity_info">INFO</string>
+    <string name="library_health_detail_missing_file">El archivo no existe o no se puede leer.</string>
+    <string name="library_health_detail_no_cover">Sin portada embebida.</string>
+    <string name="library_health_detail_low_res_cover">Portada de baja resolución (%1$d x %2$d).</string>
+    <string name="library_health_detail_low_bitrate">Bitrate bajo: %1$d kbps.</string>
+    <string name="library_health_detail_read_error">No se pudo leer el archivo: %1$s</string>
+    <string name="library_health_detail_no_lyrics">Sin archivo de letra lateral (.lrc/.txt).</string>
+    <string name="library_health_detail_dirty_name">Nombre de archivo con patrón no deseado: %1$s</string>
 </resources>

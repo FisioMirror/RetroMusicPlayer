@@ -81,6 +81,15 @@
         android:title="@string/audio_ai_remove"
         app:icon="@drawable/ic_delete" />
 
+    <!-- DJ-D2: scanner adicional de solo lectura con bitrate, portada y nombres de archivo. -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:id="@+id/library_health_open"
+        android:key="library_health_open"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/library_health_open_summary"
+        android:title="@string/library_health_title"
+        app:icon="@drawable/ic_sd_storage" />
+
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
         android:layout="@layout/preference_category_title"
         android:title="@string/nvidia_ai_title" />
