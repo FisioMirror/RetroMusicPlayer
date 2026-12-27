@@ -152,7 +152,7 @@ data class StagingAssetDraft(
             val digest = MessageDigest.getInstance("SHA-256")
             file.inputStream().use { input ->
                 val buffer = ByteArray(8192)
-                var read
+                var read: Int
                 while (true) {
                     read = input.read(buffer)
                     if (read < 0) break
