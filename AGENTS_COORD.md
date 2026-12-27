@@ -21,6 +21,7 @@
 | T3 | Detección de duplicados previo en hoja de importación | ⏳ Pendiente | — | T2 | ImportAssistant ya detecta duplicados por SHA-256 |
 | T4 | Elección de destino (vault vs biblioteca) | ⏳ Pendiente | — | T2 | Pendiente de UI de selección de destino |
 | T10 | Validar en dispositivo (Poco X4 Pro) | ⏳ Pendiente | — | CI verde | ADB en 39689 |
+| T11 | Recomendaciones online, fallback de AcoustID y planner de transferencia | 🚧 En curso | Vibe Agent | CI/dispositivo; proveedor y OAuth para streaming/cuentas | Commit `40bcec5`; previews y planificación implementados, sin build/tests locales. Detalle: `AGENTS_CONVERSATIONS/SESION_20261227_VIBE_ONLINE.md` |
 
 **Estado del CI:** Run 52157096063 (commit d7054de) — `in_progress`  
 **Último commit verde:** bed28eb (Fase 1 completa: A8, F6, F3, F4, N13, I3)

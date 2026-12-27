@@ -1,0 +1,35 @@
+# SESIÓN DE TRABAJO — Vibe Agent — online e identificación
+
+**Fecha:** 27-dic-2026 22:37 UTC
+**Agente:** Vibe Agent
+**Rama:** `vibe/dj-features-0cc467`
+**PR:** #1 — `copilot-integracion`
+**Commits relacionados:** `40bcec5`
+
+## Resumen
+
+Se avanzó en las funciones online solicitadas sin dar por terminadas las integraciones que requieren cuentas o OAuth:
+
+- `RecommendationsActivity` permite usar la canción actual como semilla, buscar candidatos Deezer/iTunes, ordenarlos por artista/título/duración y reproducir previews de 30 segundos.
+- `OnlineMusicPlanner` agrega el scoring de recomendaciones y el planificador de transferencia de playlists con estados `MATCHED`, `NEEDS_REVIEW` y `UNMATCHED`.
+- `CoverArtService` conserva `providerId` para iTunes y Deezer.
+- `IdentifyRepository` agrega fallback textual Deezer/iTunes cuando AcoustID no tiene clave, falla, está limitado o no devuelve candidatos. La coincidencia muestra su origen y requiere revisión antes de escribir.
+- Se eliminó el bloqueo de AcoustID de los escaneos y se separó «Claves de AcoustID» en el menú del editor.
+- Los archivos del baúl se bloquean antes de identificación o fallback de red.
+- Se agregaron `N15`, `N16` y `N17` al inventario y la investigación `docs/research/11-online-y-transferencia.md`.
+
+## Verificación realizada
+
+- `git diff --check` y `git diff --cached --check`: sin errores.
+- Parseo XML de los 579 archivos de `app/src/main/res`: correcto.
+- Delimitadores de los archivos Kotlin modificados/nuevos: correctos.
+- No había Java, Kotlin compiler, Gradle ni Android SDK en el sandbox; no se ejecutó build ni suite JUnit.
+- No se reintentó el dispatch de Actions porque el intento anterior fue rechazado con `HTTP 403: Resource not accessible by integration`.
+
+## Puntos abiertos
+
+- Compilación, tests y validación en dispositivo pendientes de CI.
+- La reproducción online actual son previews; no streaming completo.
+- La transferencia de playlists es solo un planificador revisable; no crea playlists en cuentas.
+- Spotify/Deezer/YouTube Music/Tidal requieren selección de proveedor, documentación oficial, OAuth y autorización explícita.
+- No se modificó el POC de YouTube ni se agregaron descargas.
