@@ -1,6 +1,6 @@
 # Texto a playlist y transferencia entre servicios
 
-**Estado:** base offline implementada en código; UI, sincronización con cuentas y escritura remota pendientes. Las condiciones de planes, cuotas y APIs de los servicios externos deben verificarse en su documentación vigente.
+**Estado:** base offline y UI local de revisión implementadas en código; sincronización con cuentas y escritura remota pendientes. Las condiciones de planes, cuotas y APIs de los servicios externos deben verificarse en su documentación vigente. Build, tests en CI y validación en dispositivo siguen pendientes.
 
 ## Herramientas de referencia
 
@@ -30,10 +30,14 @@ Los errores se informan por línea o elemento, sin copiar el contenido pegado en
 
 `service/djia/PlaylistDraftMatcher.kt` compara contra candidatos locales con artista, título y duración. Devuelve `MATCHED` sobre el umbral, `NEEDS_REVIEW` si hay candidatos dudosos y `UNMATCHED` si no hay candidatos. Preserva coincidencias confirmadas con ID y filas excluidas salvo recálculo forzado.
 
+## UI local de revisión implementada
+
+`activities/PlaylistDraftImportActivity.kt` se abre desde el diálogo «Import playlist». Permite pegar texto/CSV/JSON, analizar, cargar candidatos en `Dispatchers.IO`, editar/eliminar/agregar filas, excluir, elegir manualmente una canción de la biblioteca, consultar el diff y confirmar antes de crear o actualizar una playlist local. `PlaylistDraftLibraryAdapter` excluye `VaultSong` y IDs sintéticos. Las filas pendientes, dudosas o excluidas no se insertan.
+
 ## Próximos pasos separados por riesgo
 
-1. **UI de revisión:** pegar texto, ver errores, editar filas y mostrar el diff antes de cualquier escritura.
-2. **Adaptador de biblioteca:** convertir `Song` a `PlaylistDraftSongCandidate` en la capa Android y ejecutar el matcher fuera del hilo principal.
+1. **UI de revisión:** implementada localmente; falta compilarla, ejecutarla y validarla en dispositivo.
+2. **Adaptador de biblioteca:** implementado y excluye contenido privado; falta validación en CI/dispositivo.
 3. **Connector oficial:** elegir proveedor, revisar scopes y límites, implementar OAuth y confirmar explícitamente cada escritura. Guardar progreso parcial para no repetir inserciones.
 4. **Lotes y cuota:** bloques, backoff, reintentos y orden de posición, sin perder el reporte de pistas sin match.
 5. **Manifiesto y staging:** separar IDs, orden, hash y metadatos de los archivos. Validar cualquier asset antes de entrar a Room; no mezclar esta base con descargas.
@@ -41,4 +45,4 @@ Los errores se informan por línea o elemento, sin copiar el contenido pegado en
 
 ## Verificación
 
-Se agregaron tests JVM puros para parser, diff y matcher. No se ejecutaron localmente porque el sandbox no tiene Java, Kotlin/Gradle ni Android SDK; build y tests quedan pendientes de CI.
+Se agregaron tests JVM puros para parser, diff, matcher, exclusión y coincidencia manual. No se ejecutaron localmente porque el sandbox no tiene Java, Kotlin/Gradle ni Android SDK; build, tests de la UI y tests en CI quedan pendientes.

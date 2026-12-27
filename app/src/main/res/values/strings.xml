@@ -563,6 +563,7 @@
     <string name="vault_confirm_note">El baúl es privado: solo vos podés ver sus canciones</string>
     <string name="vault_notification_title">Reproducción privada</string>
     <string name="vault_notification_text">Contenido del baúl privado</string>
+    <string name="vault_share_blocked">Por privacidad, no se pueden compartir archivos ni metadatos del baúl privado.</string>
     <string name="vault_added_files">%1$d archivos agregados al baúl</string>
     <string name="vault_import_result">%1$d archivos agregados; %2$d no se pudieron agregar</string>
     <string name="vault_load_failed">No se pudo abrir el baúl privado</string>
@@ -666,17 +667,20 @@
     <string name="tag_editor_vault_blocked">Por privacidad, no se pueden editar tags de archivos del baúl privado.</string>
     <string name="tag_editor_vault_mixed">Por privacidad, se omitieron %1$d archivo(s) del baúl privado y no se escribieron sus tags.</string>
 
-    <!-- C1 — identificación por huella acústica (AcoustID) -->
+    <!-- C1 — identificación por audio y metadatos -->
     <string name="action_identify">Identificar canción</string>
-    <string name="action_identify_keys">Claves de AcoustID</string>
-    <string name="identify_title">Identificar por huella</string>
-    <string name="identify_working">Calculando huella y buscando coincidencias…</string>
-    <string name="identify_configure_title">Claves de AcoustID</string>
-    <string name="identify_configure_note">Se guardan solo en este dispositivo. Nunca se envían a nuestro servidor ni se incluyen en el código.</string>
-    <string name="identify_app_key">Clave de aplicación</string>
-    <string name="identify_user_key">Clave de usuario</string>
-    <string name="identify_not_configured">AcoustID no está configurado; se usará Deezer/iTunes con los metadatos locales como alternativa.</string>
-    <string name="identify_keys_saved">Claves guardadas en este dispositivo. Probá identificar de nuevo desde ⋮.</string>
+    <string name="action_identify_keys">Configuración de identificación</string>
+    <string name="identify_title">Identificar canción</string>
+    <string name="identify_working">Buscando coincidencias…</string>
+    <string name="identify_configure_title">Proveedor de identificación</string>
+    <string name="identify_configure_note">AudD requiere tu token y autorización para enviar una copia del audio a su servicio. Según su política, el audio puede conservarse hasta 72 horas y la huella por más tiempo. Sin token y consentimiento no se sube audio; se usan metadatos locales y catálogos texteuales. Las credenciales se guardan solo en este dispositivo.</string>
+    <string name="identify_audd_token">Token de AudD</string>
+    <string name="identify_audd_consent">Autorizo enviar este audio a AudD para identificarlo. No se guardan cambios en las etiquetas automáticamente.</string>
+    <string name="identify_legacy_acoustid">Usar AcoustID como proveedor legado (solo huellas, sin subir audio)</string>
+    <string name="identify_app_key">Clave legada de aplicación AcoustID</string>
+    <string name="identify_user_key">Clave legada de usuario AcoustID</string>
+    <string name="identify_not_configured">Identificación remota no configurada; se usará Deezer/iTunes con los metadatos locales como alternativa.</string>
+    <string name="identify_keys_saved">Configuración guardada en este dispositivo. Probá identificar de nuevo desde ⋮.</string>
     <string name="identify_no_match">No se encontró coincidencia.</string>
     <string name="identify_result"> coincidence: %1$s — %2$s (%3$d%%) </string>
     <string name="identify_apply">Aplicar a los campos</string>
@@ -719,7 +723,7 @@
     <string name="dj_session_enrich_none">La mezcla no tiene canciones que necesiten más metadata.</string>
     <string name="dj_session_enrich_method">Elegí una fuente. Los cambios nunca se guardan automáticamente.</string>
     <string name="dj_session_enrich_online">Buscar online (MusicBrainz, iTunes, Deezer)</string>
-    <string name="dj_session_enrich_fingerprint">Identificar por huella (AcoustID)</string>
+    <string name="dj_session_enrich_fingerprint">Identificar por audio (AudD / proveedor legado)</string>
     <string name="dj_session_enrich_local_ai">Analizar audio localmente (YAMNet)</string>
     <string name="dj_session_enrich_cloud_ai">Sugerir con NVIDIA AI</string>
     <string name="dj_session_enrich_working">Buscando datos…</string>
@@ -749,7 +753,7 @@
     <string name="dj_session_library_health_working">Revisando metadatos, letras y portadas…</string>
     <string name="dj_session_library_health_result">Biblioteca: %1$d pistas\nSin título/artista/álbum/año/género: %2$d\nSin letra: %3$d\nSin portada: %4$d\nArchivos no legibles: %5$d\n\nEsta revisión solo informa; no modifica ni elimina archivos.</string>
     <string name="dj_session_enrich_saved_for_mix">Datos añadidos a esta sesión; no se modificaron los tags del archivo.</string>
-    <string name="dj_session_enrich_fingerprint_key">Configurá las claves de AcoustID en Preferencias → DJ IA antes de identificar por huella.</string>
+    <string name="dj_session_enrich_fingerprint_key">Configurá AudD con token y consentimiento para subir audio, o usá la búsqueda online con metadatos locales.</string>
     <string name="dj_session_vault_blocked">Por privacidad, no se puede analizar metadata del baúl privado desde Smart Mixes.</string>
     <string name="dj_session_enrich_cloud_consent">Solo se enviarán a NVIDIA AI los tags locales que ves abajo. No se envían resultados de búsquedas online, audio ni rutas; el título podría coincidir con el nombre local si no hay una etiqueta aparte. La sugerencia no se verifica automáticamente con catálogos musicales. ¿Querés continuar?</string>
     <string name="dj_session_enrich_cloud_unverified">Sugerencia de NVIDIA AI sin verificar con un catálogo musical. Podés usar «Buscar online» para contrastarla.</string>

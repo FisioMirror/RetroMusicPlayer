@@ -17,6 +17,7 @@ package code.name.monkey.retromusic.repository
 import android.content.Context
 import android.util.LruCache
 import code.name.monkey.retromusic.network.AcoustidService
+import code.name.monkey.retromusic.network.AuddService
 import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.network.HttpRateLimiter
 import code.name.monkey.retromusic.network.MusicBrainzService
@@ -58,7 +59,8 @@ data class IdentifiedTrack(
     val score: Float,
     val durationSeconds: Int,
     val coverUrl: String? = null,
-    val source: String = "AcoustID"
+    val source: String = "AcoustID",
+    val previewUrl: String? = null
 )
 
 internal fun hasHighConfidenceArtistMismatch(
@@ -101,17 +103,13 @@ private val ARTIST_CREDIT_SEPARATOR =
     Regex("""(?i)\s*(?:[,;]|&|\bfeat(?:uring)?\.?|\bft\.?|\bwith\b|\band\b)\s*""")
 
 /**
- * C1 — Orquesta: huella Chromaprint local → AcoustID → (opcional) MusicBrainz.
- *
- * Decisiones de diseño:
- * - La huella se genera en el dispositivo; SOLO se envía la huella a AcoustID (nunca el audio).
- * - Credenciales inyectadas por [IdentifyKeyProvider]; jamás se loguean ni se tuestean en el APK.
- * - Si falla la librería nativa, se devuelve un error accionable (no crashea) para activar
- *   el Plan B/C documentado en `docs/PLAN_BC_FUNCIONES_DIFICILES.md`.
- * - Caché en memoria por ruta+lastModified. La caché persistente (Room) entra con el núcleo DJ IA.
+ * C1 — Identifica audio con AudD cuando el usuario habilitó el envío, conserva AcoustID
+ * como proveedor legado explícito y siempre ofrece búsqueda textual como fallback.
+ * Los archivos del baúl se bloquean antes de cualquier llamada de red.
  */
 class IdentifyRepository(
     private val acoustid: AcoustidService,
+    private val audd: AuddService,
     private val musicBrainz: MusicBrainzService,
     private val keys: IdentifyKeyProvider,
     private val covers: CoverArtService = CoverArtService(),
@@ -126,10 +124,54 @@ class IdentifyRepository(
         }
         val cacheKey = "${file.absolutePath}:${file.lastModified()}"
         cache.get(cacheKey)?.let { return@withContext it.copy(fromCache = true) }
-        val primary = identifyAcoustid(file)
+        val primary = identifyPrimary(file)
         if (primary.ok) return@withContext primary
         val fallback = identifyText(file)
         if (fallback.ok) fallback else primary
+    }
+
+    private suspend fun identifyPrimary(file: File): IdentifyResult = when {
+        keys.canIdentifyWithAudd() -> identifyAudd(file)
+        keys.canIdentifyWithAcoustid() -> identifyAcoustid(file)
+        else -> IdentifyResult(
+            ok = false,
+            error = "Configurá AudD con tu token y autorizá el envío del audio, o elegí AcoustID como proveedor legado."
+        )
+    }
+
+    private suspend fun identifyAudd(file: File): IdentifyResult = withContext(Dispatchers.IO) {
+        if (file.length() > AuddService.MAX_FILE_BYTES) {
+            return@withContext IdentifyResult(
+                ok = false,
+                error = "AudD no admite archivos de más de 10 MB en reconocimiento estándar."
+            )
+        }
+        val cacheKey = "${file.absolutePath}:${file.lastModified()}"
+        cache.get(cacheKey)?.let { return@withContext it.copy(fromCache = true) }
+        val response = try {
+            HttpRateLimiter.acquire(HttpRateLimiter.AUDD, HttpRateLimiter.AUDD_INTERVAL_MS)
+            audd.recognizeFile(keys.auddToken, file)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return@withContext IdentifyResult(
+                ok = false,
+                error = "AudD no respondió (${e.javaClass.simpleName}). No se reintentó el envío automáticamente."
+            )
+        }
+        if (!response.status.equals("success", ignoreCase = true)) {
+            return@withContext IdentifyResult(
+                ok = false,
+                error = "AudD: ${AuddResponseMapper.errorMessage(response) ?: "error desconocido"}"
+            )
+        }
+        val track = AuddResponseMapper.toTrack(response) ?: return@withContext IdentifyResult(
+            ok = false,
+            error = "Sin coincidencias en AudD."
+        )
+        val result = IdentifyResult(ok = true, track = track)
+        cache.put(cacheKey, result)
+        result
     }
 
     private suspend fun identifyAcoustid(file: File): IdentifyResult = withContext(Dispatchers.IO) {
@@ -240,13 +282,29 @@ class IdentifyRepository(
         }
         val cacheKey = "${file.absolutePath}:${file.lastModified()}"
         candidateCache.get(cacheKey)?.let { return@withContext it }
-        val primary = identifyAcoustidCandidates(file)
+        val primary = identifyPrimaryCandidates(file)
         if (primary.candidates.isNotEmpty()) return@withContext primary
         val fallback = textCandidates(file)
         if (fallback.isEmpty()) return@withContext primary
         val result = IdentifyCandidatesResult(candidates = fallback)
         candidateCache.put("${file.absolutePath}:${file.lastModified()}", result)
         result
+    }
+
+    private suspend fun identifyPrimaryCandidates(file: File): IdentifyCandidatesResult = when {
+        keys.canIdentifyWithAudd() -> {
+            val identified = identifyAudd(file)
+            val track = identified.track
+            if (identified.ok && track != null) {
+                IdentifyCandidatesResult(candidates = listOf(track))
+            } else {
+                IdentifyCandidatesResult(error = identified.error)
+            }
+        }
+        keys.canIdentifyWithAcoustid() -> identifyAcoustidCandidates(file)
+        else -> IdentifyCandidatesResult(
+            error = "Configurá AudD con tu token y autorizá el envío del audio, o elegí AcoustID como proveedor legado."
+        )
     }
 
     private suspend fun identifyAcoustidCandidates(file: File): IdentifyCandidatesResult = withContext(Dispatchers.IO) {

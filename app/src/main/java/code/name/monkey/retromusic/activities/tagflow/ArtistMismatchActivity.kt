@@ -35,7 +35,6 @@ import code.name.monkey.retromusic.repository.ArtistMismatchScanRepository
 import code.name.monkey.retromusic.service.tagflow.ArtistMismatch
 import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
-import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -59,7 +58,6 @@ class ArtistMismatchActivity : AppCompatActivity() {
     private val scanRepository by inject<ArtistMismatchScanRepository>()
     private val repository by inject<Repository>()
     private val appActivityRepository by inject<AppActivityRepository>()
-    private val identifyKeys by inject<IdentifyKeyProvider>()
 
     private val adapter = ArtistMismatchAdapter()
     private var scanJob: kotlinx.coroutines.Job? = null
@@ -97,14 +95,6 @@ class ArtistMismatchActivity : AppCompatActivity() {
     }
 
     private fun startScan() {
-        if (identifyKeys.appKey.isBlank()) {
-            setScanning(false)
-            binding.tvStatus.text = getString(R.string.artist_mismatch_keys_missing)
-            binding.btnCancel.text = getString(android.R.string.ok)
-            binding.btnCancel.setOnClickListener { finish() }
-            return
-        }
-
         setScanning(true)
         binding.tvStatus.text = getString(R.string.artist_mismatch_scanning, 0, 0)
         binding.list.visibility = View.GONE

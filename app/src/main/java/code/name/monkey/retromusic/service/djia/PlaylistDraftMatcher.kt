@@ -2,6 +2,7 @@ package code.name.monkey.retromusic.service.djia
 
 import code.name.monkey.retromusic.service.staging.PlaylistDraft
 import code.name.monkey.retromusic.service.staging.PlaylistDraftStatus
+import code.name.monkey.retromusic.service.staging.PlaylistDraftTrack
 
 data class PlaylistDraftSongCandidate(
     val songId: Long,
@@ -30,15 +31,7 @@ object PlaylistDraftMatcher {
                     return@map track
                 }
                 val ranked = validCandidates.map { candidate ->
-                    val artistScore = MusicTextSimilarity.artistScore(track.artist, candidate.artist)
-                    val titleScore = MusicTextSimilarity.titleScore(track.title, candidate.title)
-                    val durationScore = MusicTextSimilarity.durationScore(
-                        track.durationSeconds,
-                        candidate.durationSeconds
-                    )
-                    val score = ((artistScore * 0.50f + titleScore * 0.35f + durationScore * 0.15f) * 100f)
-                        .coerceIn(0f, 100f)
-                    candidate to score
+                    candidate to score(track, candidate)
                 }.sortedWith(
                     compareByDescending<Pair<PlaylistDraftSongCandidate, Float>> { it.second }
                         .thenBy { it.first.songId }
@@ -57,5 +50,16 @@ object PlaylistDraftMatcher {
                 )
             }
         )
+    }
+
+    fun score(track: PlaylistDraftTrack, candidate: PlaylistDraftSongCandidate): Float {
+        val artistScore = MusicTextSimilarity.artistScore(track.artist, candidate.artist)
+        val titleScore = MusicTextSimilarity.titleScore(track.title, candidate.title)
+        val durationScore = MusicTextSimilarity.durationScore(
+            track.durationSeconds,
+            candidate.durationSeconds
+        )
+        return ((artistScore * 0.50f + titleScore * 0.35f + durationScore * 0.15f) * 100f)
+            .coerceIn(0f, 100f)
     }
 }

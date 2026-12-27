@@ -76,7 +76,6 @@ import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.AudioTagService
 import code.name.monkey.retromusic.service.identify.YamnetLabelMap
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
-import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.retromusic.util.ElevenLabsKeyProvider
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.retromusic.util.PreferenceUtil
@@ -112,7 +111,6 @@ class DjSessionActivity : AppCompatActivity() {
     private val djIntroOutroMarkerDao by inject<DjIntroOutroMarkerDao>()
     private val metadataRepository by inject<MetadataRepository>()
     private val identifyRepository by inject<IdentifyRepository>()
-    private val identifyKeys by inject<IdentifyKeyProvider>()
     private val pendingTags by inject<PendingTagQueueRepository>()
     private val audioModelDownloader by inject<AudioModelDownloader>()
     private val nvidiaAiAssistant by inject<NvidiaAiMetadataAssistant>()
@@ -966,13 +964,6 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun identifyByFingerprint(song: Song) {
-        if (!identifyKeys.hasAppKey()) {
-            showTagEditorFallback(
-                song,
-                getString(R.string.dj_session_enrich_fingerprint_key)
-            )
-            return
-        }
         val file = readableLibraryFile(song) ?: return
         runEnrichment(song, R.string.dj_session_enrich_working) {
             val result = withContext(Dispatchers.IO) { identifyRepository.identify(file) }
@@ -988,12 +979,12 @@ class DjSessionActivity : AppCompatActivity() {
             val details = buildString {
                 appendLine("${track.title ?: song.title} — ${track.artist ?: song.artistName}")
                 appendLine("${track.album ?: song.albumName} · ${track.year ?: song.year}")
-                append("${track.genre ?: "—"} · ${track.score.toInt()}% AcoustID")
+                append("${track.genre ?: "—"} · ${track.score.toInt()}% · ${track.source}")
             }
             updateSessionFeatures(song.id, genre = track.genre, year = track.year)
             showProposal(
                 song = song,
-                source = "AcoustID + MusicBrainz",
+                source = track.source,
                 details = details,
                 title = track.title,
                 artist = track.artist,

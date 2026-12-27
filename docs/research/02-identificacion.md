@@ -8,6 +8,14 @@
 
 ---
 
+## Actualización de implementación — AudD opt-in
+
+- `network/AuddService.kt` implementa el endpoint oficial `https://api.audd.io/` con multipart, token del usuario, nombre genérico `audio`, límite de 10 MB y metadatos `apple_music,musicbrainz`.
+- `IdentifyKeyProvider` guarda proveedor, token y consentimiento por separado. El valor por defecto es AudD; AcoustID solo se invoca si el usuario selecciona expresamente el proveedor legado y tiene su clave.
+- `IdentifyRepository` bloquea el baúl antes de red, no reintenta automáticamente la subida y usa Deezer/iTunes textual como fallback. `AuddResponseMapper` tolera campos opcionales de Apple Music/MusicBrainz y errores de respuesta.
+- La configuración está en el menú del editor de tags e informa que AudD puede conservar audio hasta 72 horas y huellas por más tiempo según su política.
+- Se agregaron tests de mapeo y validación estática; build, tests en CI y una identificación real con token/dispositivo siguen pendientes.
+
 ## 1. Contexto y estado actual en el código
 
 El repositorio ya implementa la sección C de forma parcial y cableada (estado según `FEATURE_INVENTORY.md`, auditoría 21-dic-2026):

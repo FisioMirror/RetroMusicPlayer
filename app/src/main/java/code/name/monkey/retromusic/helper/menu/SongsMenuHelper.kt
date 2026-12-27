@@ -26,6 +26,8 @@ import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.RealRepository
 import code.name.monkey.retromusic.util.MusicUtil
+import code.name.monkey.retromusic.service.vault.isVaultContent
+import code.name.monkey.retromusic.extensions.showToast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -59,6 +61,10 @@ object SongsMenuHelper : KoinComponent {
                 return true
             }
             R.id.action_share -> {
+                if (songs.any { it.isVaultContent() }) {
+                    activity.showToast(R.string.vault_share_blocked)
+                    return true
+                }
                 activity.startActivity(
                     Intent.createChooser(
                         MusicUtil.createShareMultipleSongIntent(activity, songs),

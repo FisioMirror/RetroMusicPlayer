@@ -80,6 +80,19 @@ class PlaylistDraftTest {
     }
 
     @Test
+    fun exclusionYCoincidenciaManualConservanElFlujoDeRevision() {
+        val original = PlaylistDraftParser.parse("A - Uno")
+        val excluded = original.setExcluded(1, true)
+        assertEquals(PlaylistDraftStatus.EXCLUDED, excluded.tracks.single().status)
+
+        val restored = excluded.setExcluded(1, false)
+        val matched = restored.matchTrack(1, 42L, 96f)
+        assertEquals(PlaylistDraftStatus.MATCHED, matched.tracks.single().status)
+        assertEquals(42L, matched.tracks.single().matchedSongId ?: -1L)
+        assertEquals("library", matched.tracks.single().provider)
+    }
+
+    @Test
     fun edicionReiniciaLaRevisionYDiffMuestraCambios() {
         val original = PlaylistDraftParser.parse("A - Uno\nB - Dos")
         val matched = original.copy(

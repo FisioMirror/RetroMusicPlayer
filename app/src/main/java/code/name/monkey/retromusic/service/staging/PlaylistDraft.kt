@@ -67,6 +67,32 @@ data class PlaylistDraft(
     fun removeTrack(position: Int): PlaylistDraft =
         copy(tracks = tracks.filterNot { it.position == position })
 
+    fun setExcluded(position: Int, excluded: Boolean): PlaylistDraft = copy(
+        tracks = tracks.map { track ->
+            if (track.position != position) track else track.copy(
+                status = if (excluded) PlaylistDraftStatus.EXCLUDED else PlaylistDraftStatus.PENDING,
+                score = 0f,
+                matchedSongId = null,
+                provider = null,
+                providerId = null,
+                note = null
+            )
+        }
+    )
+
+    fun matchTrack(position: Int, songId: Long, score: Float): PlaylistDraft = copy(
+        tracks = tracks.map { track ->
+            if (track.position != position) track else track.copy(
+                status = PlaylistDraftStatus.MATCHED,
+                score = score.coerceIn(0f, 100f),
+                matchedSongId = songId,
+                provider = "library",
+                providerId = null,
+                note = null
+            )
+        }
+    )
+
     fun addTrack(track: PlaylistDraftTrack): PlaylistDraft {
         val position = (tracks.maxOfOrNull { it.position } ?: 0) + 1
         return copy(
@@ -74,7 +100,10 @@ data class PlaylistDraft(
                 position = position,
                 status = PlaylistDraftStatus.PENDING,
                 score = 0f,
-                matchedSongId = null
+                matchedSongId = null,
+                provider = null,
+                providerId = null,
+                note = null
             )
         )
     }

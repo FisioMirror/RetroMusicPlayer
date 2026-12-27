@@ -23,7 +23,7 @@ import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.*
 import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.service.vault.VaultPresentationPolicy
-import code.name.monkey.retromusic.service.vault.VaultSong
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.MusicUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
@@ -271,7 +271,7 @@ class AutoMusicProvider(
 
     private fun getPlayableSong(mediaId: String?, song: Song): MediaBrowserCompat.MediaItem {
         val allowRealMetadata = VaultPresentationPolicy.allowRealMetadata(
-            song is VaultSong,
+            song.isVaultContent(),
             scrobbleKeys.vaultPanoScrobbleOptIn
         )
         return AutoMediaItem.with(mContext)

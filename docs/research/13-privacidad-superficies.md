@@ -1,6 +1,6 @@
 # Privacidad del baúl en superficies externas
 
-**Estado:** auditoría parcial y primera corrección; no equivale a cerrar N12.
+**Estado:** correcciones de código aplicadas en varias superficies; N12 sigue parcial hasta caché/logs y validación en dispositivo.
 
 ## Política aplicada
 
@@ -13,20 +13,18 @@ Este permiso no se confunde con los modos visuales `DISCREET`, `BALANCED` y `COM
 - `MusicService.updateMediaSessionMetaData` usa la política central y ejecuta `onCompletion` también al limpiar metadata de una canción vacía.
 - `AutoMusicProvider` ya no publica título, artista ni icono real de `VaultSong` en la cola de Android Auto cuando no hay permiso. Las entradas reproducibles usan la misma política.
 - Se agregaron tests puros para la matriz de permiso.
+- `Song.isVaultContent()` detecta tanto `VaultSong` como IDs sintéticos, incluso si el tipo se pierde al parcelar.
+- `Song.forExternalPresentation()` produce una copia genérica sin ruta, albumId real ni metadatos para lockscreen, Drive Mode y los seis widgets.
+- `PersistentStorage` guarda una entrada genérica no reproducible para el baúl sin permiso; `ShareInstagramStory`, los diálogos y los menús de compartir bloquean `VaultSong`.
+- MediaService, Android Auto, notificaciones y broadcasts públicos también usan la detección por tipo o ID sintético.
+- Se agregaron tests Robolectric para presentación de `VaultSong`, IDs sintéticos y canciones públicas.
 
 ## Superficies que siguen pendientes
 
-La revisión encontró llamado directo a metadatos y artwork de `VaultSong` en:
-
-- `LockScreenActivity` y `DriveModeActivity`.
-- `AppWidgetSmall`, `AppWidgetMD3`, `AppWidgetClassic`, `AppWidgetBig`, `AppWidgetCard` y `AppWidgetCircle`.
-- Posibles caché/compartición en `PersistentStorage` y `ShareInstagramStory`, que requieren auditoría antes de exportar.
-
-Estas superficies todavía deben aplicar una política explícita o usar presentación genérica. No se debe marcar N12 como completo hasta probar notificaciones, lockscreen, Android Auto, widgets, recents y logs con una pista del baúl.
+Ya se aplicó presentación genérica o bloqueo de exportación en lockscreen, Drive Mode, widgets, recents y compartición. Quedan por auditar la caché de Glide/imágenes, historial local y logs, además de validar en dispositivo notificaciones, lockscreen, Android Auto, widgets y recents con una pista real del baúl. No se debe marcar N12 como completo hasta esas pruebas.
 
 ## Próximo orden recomendado
 
-1. Aplicar la política a widgets y activities externas, con fallback visual genérico.
-2. Bloquear compartición/exportación de `VaultSong` y revisar caché de artwork.
-3. Agregar tests de fuga y validación en dispositivo.
-4. Después de esto, continuar con N18 UI y las integraciones online que requieren OAuth.
+1. Auditar caché de artwork, historial local y logs sin imprimir metadatos privados.
+2. Ejecutar tests de fuga y validación en dispositivo con una pista del baúl.
+3. Mantener N12 parcial hasta evidencia de esas pruebas; N18 local ya está implementado, pero OAuth sigue separado.

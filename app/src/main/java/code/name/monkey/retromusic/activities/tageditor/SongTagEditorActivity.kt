@@ -26,6 +26,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.view.LayoutInflater
+import android.view.View
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.CheckBox
@@ -53,6 +54,7 @@ import code.name.monkey.retromusic.service.tasks.TaskCancelledException
 import code.name.monkey.retromusic.service.tasks.TaskCenter
 import code.name.monkey.retromusic.service.tasks.TaskKind
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import code.name.monkey.retromusic.util.IdentifyProvider
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.appthemehelper.util.MaterialValueHelper
 import code.name.monkey.retromusic.R
@@ -548,10 +550,36 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             val pad = resources.getDimensionPixelSize(R.dimen.pref_title_padding)
             setPadding(pad, pad, pad, pad)
         }
-        val appInput = EditText(this).apply { hint = getString(R.string.identify_app_key) }
-        val userInput = EditText(this).apply { hint = getString(R.string.identify_user_key) }
-        appInput.setText(identifyKeys.appKey)
-        userInput.setText(identifyKeys.userKey)
+        val tokenInput = EditText(this).apply {
+            hint = getString(R.string.identify_audd_token)
+            setText(identifyKeys.auddToken)
+        }
+        val consentInput = CheckBox(this).apply {
+            text = getString(R.string.identify_audd_consent)
+            isChecked = identifyKeys.auddAudioConsent
+        }
+        val legacyInput = CheckBox(this).apply {
+            text = getString(R.string.identify_legacy_acoustid)
+            isChecked = identifyKeys.provider == IdentifyProvider.ACOUSTID
+        }
+        val appInput = EditText(this).apply {
+            hint = getString(R.string.identify_app_key)
+            setText(identifyKeys.appKey)
+        }
+        val userInput = EditText(this).apply {
+            hint = getString(R.string.identify_user_key)
+            setText(identifyKeys.userKey)
+        }
+        fun updateLegacyFields() {
+            val visibility = if (legacyInput.isChecked) View.VISIBLE else View.GONE
+            appInput.visibility = visibility
+            userInput.visibility = visibility
+        }
+        legacyInput.setOnCheckedChangeListener { _, _ -> updateLegacyFields() }
+        updateLegacyFields()
+        container.addView(tokenInput)
+        container.addView(consentInput)
+        container.addView(legacyInput)
         container.addView(appInput)
         container.addView(userInput)
         MaterialAlertDialogBuilder(this)
@@ -560,6 +588,13 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             .setView(container)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(android.R.string.ok) { _, _ ->
+                identifyKeys.provider = if (legacyInput.isChecked) {
+                    IdentifyProvider.ACOUSTID
+                } else {
+                    IdentifyProvider.AUDD
+                }
+                identifyKeys.auddToken = tokenInput.text.toString()
+                identifyKeys.auddAudioConsent = consentInput.isChecked
                 identifyKeys.appKey = appInput.text.toString()
                 identifyKeys.userKey = userInput.text.toString()
                 showToast(R.string.identify_keys_saved, Toast.LENGTH_LONG)

@@ -111,6 +111,7 @@ import code.name.monkey.retromusic.service.VaultPlaybackOrigin
 import code.name.monkey.retromusic.service.vault.VaultPresentationPolicy
 import code.name.monkey.retromusic.service.vault.VaultSong
 import code.name.monkey.retromusic.service.vault.VaultSongMapper
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.service.vault.playbackUri
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import code.name.monkey.retromusic.volume.AudioVolumeObserver
@@ -621,7 +622,7 @@ class MusicService : MediaBrowserServiceCompat(),
 
     fun refreshVaultPrivacyPresentation() {
         val song = currentSong
-        if (song !is VaultSong) return
+        if (!song.isVaultContent()) return
         updateMediaSessionMetaData {
             playingNotification?.updateMetadata(song) { startForegroundOrNotify() }
         }
@@ -1129,7 +1130,7 @@ class MusicService : MediaBrowserServiceCompat(),
         // Regla 8 (PROJECT_RULES): la reproducción del baúl no filtra título/artista a apps
         // externas (scrobbler tipo last.fm, musixmatch). La UI interna usa LocalBroadcastManager
         // (sendChangeInternal), así que esto no afecta nada dentro de la app.
-        if (song is VaultSong) {
+        if (song.isVaultContent()) {
             return
         }
         val intent = Intent(what.replace(RETRO_MUSIC_PACKAGE_NAME, MUSIC_PACKAGE_NAME))
@@ -1182,7 +1183,7 @@ class MusicService : MediaBrowserServiceCompat(),
             return
         }
         val allowRealMetadata = VaultPresentationPolicy.allowRealMetadata(
-            song is VaultSong,
+            song.isVaultContent(),
             scrobbleKeys.vaultPanoScrobbleOptIn
         )
         if (!allowRealMetadata) {
@@ -1367,7 +1368,7 @@ class MusicService : MediaBrowserServiceCompat(),
         // nunca se deduce del path. Toda pista nueva pasa por openCurrent, así que una cola
         // mixta baúl+biblioteca alterna el origen correctamente pista a pista.
         playEventRecorder.currentOrigin =
-            if (currentSong is VaultSong) vaultPlaybackOrigin else DefaultPlaybackOrigin
+            if (currentSong.isVaultContent()) vaultPlaybackOrigin else DefaultPlaybackOrigin
         val force = if (!trackEndedByCrossfade) {
             true
         } else {

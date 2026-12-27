@@ -21,10 +21,10 @@
         <item>@string/tag_automation_filter_missing_cover</item>
         <item>@string/tag_automation_filter_missing_tag</item>
     </string-array>
-    <string name="tag_automation_keys_missing">Configurá la key de AcoustID antes de escanear.</string>
-    <string name="tag_automation_configure">Configurar AcoustID</string>
-    <string name="tag_automation_app_key">Key de aplicación</string>
-    <string name="tag_automation_user_key">Key de usuario (opcional)</string>
+    <string name="tag_automation_keys_missing">Configurá un proveedor de identificación o usá la búsqueda textual.</string>
+    <string name="tag_automation_configure">Configurar identificación</string>
+    <string name="tag_automation_app_key">Key legada de aplicación</string>
+    <string name="tag_automation_user_key">Key legada de usuario (opcional)</string>
     <string name="tag_automation_keys_saved">Keys guardadas.</string>
     <string name="tag_automation_invalid_threshold">Ingresá un porcentaje entre 0 y 100.</string>
     <string name="tag_automation_scanning">Escaneando %1$d de %2$d…</string>

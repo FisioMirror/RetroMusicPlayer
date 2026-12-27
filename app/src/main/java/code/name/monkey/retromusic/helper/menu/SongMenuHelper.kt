@@ -37,7 +37,9 @@ import code.name.monkey.retromusic.interfaces.IPaletteColorHolder
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.providers.BlacklistStore
 import code.name.monkey.retromusic.repository.RealRepository
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.MusicUtil
+import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.util.RingtoneManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +58,10 @@ object SongMenuHelper : KoinComponent {
         val libraryViewModel = activity.getViewModel() as LibraryViewModel
         when (menuItemId) {
             R.id.action_set_as_ringtone -> {
+                if (song.isVaultContent()) {
+                    activity.showToast(R.string.vault_share_blocked)
+                    return true
+                }
                 if (RingtoneManager.requiresDialog(activity)) {
                     RingtoneManager.showDialog(activity)
                 } else {
@@ -64,6 +70,10 @@ object SongMenuHelper : KoinComponent {
                 return true
             }
             R.id.action_share -> {
+                if (song.isVaultContent()) {
+                    activity.showToast(R.string.vault_share_blocked)
+                    return true
+                }
                 activity.startActivity(
                     Intent.createChooser(
                         MusicUtil.createShareSongFileIntent(activity, song),

@@ -56,3 +56,13 @@ Se avanzó en las funciones online solicitadas sin dar por terminadas las integr
 - Se agregaron tests puros de la política y `docs/research/13-privacidad-superficies.md`.
 - Verificación estática: diff checks, delimitadores Kotlin y 579 XML correctos; build/tests siguen pendientes.
 - Pendientes: lockscreen, Drive Mode, widgets, caché/compartición, tests de fuga en dispositivo y UI de N18.
+
+## Iteración masiva — AudD, privacidad y N18
+
+- Se reemplazó la ruta predeterminada de AcoustID por `AuddService`: token y consentimiento explícitos, multipart con nombre genérico, límite de 10 MB, sin reintentos automáticos de subida y fallback textual. AcoustID queda solo como proveedor legado seleccionado manualmente.
+- Se actualizó la configuración del editor, los gates de identificación y los textos; se agregaron `AuddResponseMapper` y tests de respuestas.
+- Se aplicó `Song.isVaultContent()` y `Song.forExternalPresentation()` a lockscreen, Drive Mode, widgets, recents, MediaService, Android Auto, notificaciones y broadcasts. La compartición del baúl se bloquea y `PersistentStorage` no persiste metadatos reales sin permiso.
+- Se implementó `PlaylistDraftImportActivity` con UI offline para texto/CSV/JSON, edición, eliminación, agregado, exclusión, selector manual, diff y guardado local confirmado; se agregó `PlaylistDraftLibraryAdapter` que excluye el baúl.
+- Se actualizaron `FEATURE_INVENTORY.md`, `docs/IMPLEMENTATION_MAP.md`, investigación 02/12/13, `AGENTS_COORD.md` y esta conversación.
+- Verificación local: 583 XML válidos, `git diff --check` y chequeo léxico de delimitadores Kotlin en 38 archivos. No había Java/Kotlin/Gradle/Android SDK; build, JUnit y validación en dispositivo siguen pendientes. No se reintentó el dispatch de Actions rechazado con 403.
+- Pendientes explícitos: prueba real de AudD con token, caché/logs de privacidad, tests de fuga en dispositivo, CI y connectors OAuth para servicios externos. N12 y N18 no se marcan completamente verificados.

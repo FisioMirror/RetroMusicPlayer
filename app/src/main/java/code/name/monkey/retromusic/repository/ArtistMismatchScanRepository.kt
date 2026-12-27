@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * A2 — Escaneo de biblioteca en busca de discrepancias de artista (AcoustID + MusicBrainz).
+ * A2 — Escaneo de biblioteca en busca de discrepancias de artista con el proveedor configurado.
  *
  * Nunca escribe etiquetas: solo detecta y reporta para que el usuario decida fila a fila
  * desde la UI. Regla 8: excluye archivos del baúl privado; ignora paths en blanco o
@@ -120,7 +120,7 @@ class ArtistMismatchScanRepository(
     }
 
     private companion object {
-        /** Máximo de canciones a identificar por escaneo (ahorra cupo de AcoustID). */
+        /** Máximo de canciones a identificar por escaneo para limitar requests remotos. */
         const val MAX_SCAN_SONGS = 500
     }
 }

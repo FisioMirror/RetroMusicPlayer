@@ -7,7 +7,7 @@
 **Texto a playlist y transferencias:** `docs/research/12-texto-a-playlist.md`.
 **Privacidad en superficies externas:** `docs/research/13-privacidad-superficies.md`.
 
-**Actualización de editor/IA:** las sugerencias NVIDIA son opt-in y revisables; las candidatas se enriquecen con portada/género/año, las portadas múltiples tienen snapshot binario y el lote cubre ReplayGain/copyright. **Actualización online/identificación:** hay candidatos Deezer/iTunes con previews y fallback textual cuando AcoustID falla; la transferencia entre servicios es un planificador revisable, no escritura en cuentas. **N18** agrega parser/draft/diff/matching offline para texto, CSV y JSON; UI y OAuth siguen pendientes. Estos cambios aún requieren build y tests de CI.
+**Actualización de editor/IA:** las sugerencias NVIDIA son opt-in y revisables; las candidatas se enriquecen con portada/género/año, las portadas múltiples tienen snapshot binario y el lote cubre ReplayGain/copyright. **Identificación:** AudD es la ruta principal opt-in con token y consentimiento; AcoustID queda como legado explícito y Deezer/iTunes textual como fallback. **N18** ya incluye UI offline de revisión, adaptador de biblioteca, selección manual, exclusión, diff y guardado local confirmado; OAuth para servicios externos sigue pendiente. Todos estos cambios requieren build y tests de CI.
 
 ---
 
@@ -52,7 +52,7 @@
 | A9 | Previews de audio | Deezer `preview` 30s / iTunes `previewUrl` | Reproducir preview para confirmar el match antes de aplicar; reutilizado por recomendaciones online | ✅ · 🟢 |
 | N15 | Recomendaciones online | Deezer/iTunes candidates + `OnlineRecommendationPlanner` | Semilla desde la canción actual, scoring por artista/título/duración y preview de 30 s; fallback a recomendaciones locales si online falla o no hay previews. Full streaming y cuentas requieren proveedor oficial, SDK/OAuth y autorización | 🚧 · 🟡 |
 | N16 | Transferencia de playlists | `PlaylistTransferPlanner` + `providerId` | Comparar y revisar coincidencias antes de crear nada. No hay OAuth ni creación en Spotify/Deezer/YouTube Music/Tidal todavía | 🚧 · 🔴 |
-| N18 | Playlists desde texto/CSV/JSON | `PlaylistDraftParser` + `PlaylistDraft` + `PlaylistDraftMatcher` | Parser offline, edición por posición, diff y matching local revisable. UI, adaptador de biblioteca y escritura remota con OAuth pendientes | 🚧 · 🟡 |
+| N18 | Playlists desde texto/CSV/JSON | `PlaylistDraftImportActivity` + `PlaylistDraftParser` + `PlaylistDraftMatcher` + `PlaylistDraftLibraryAdapter` | UI offline con edición, selección manual, exclusión, diff y guardado local confirmado. Falta validación CI/dispositivo y escritura remota con OAuth | 🚧 · 🟡 |
 
 **Pipeline A (orden):** tags locales → si faltan, huella (C1) → MusicBrainz por MBID → CAA → confirmar usuario → `TagWriter.writeTagsToFiles` + `MediaScannerConnection.scanFile`.
 
@@ -78,7 +78,7 @@
 
 | ID | Función | Ruta viable | Cómo exprimirla / completarla | Estado · Esfuerzo |
 |---|---|---|---|---|
-| C1 | **Huella acústica** | **`fpcalc-android` (JitPack, `.so` arm64 precompilados, NO compila NDK)** → `FpCalc.fpCalc(["-length","16",path])` → lookup **AcoustID** (`api.acoustid.org/v2/lookup?client=APP&user=USER&fingerprint=...&meta=recordings`) → MBID | Cachear `acoustid/mbid/isrc` en Room (no repetir); estrategia "huella como último recurso" (AutomaTag); batch; credenciales AcoustID que carga el usuario en Preferencias → DJ IA (nunca hardcodeadas). Fallback textual Deezer/iTunes si AcoustID falla o no tiene clave; requiere revisión antes de escribir | ✅ · 🔴 |
+| C1 | **Identificación por audio** | **`AuddService`** (`api.audd.io`, multipart con token y consentimiento) → metadatos; **AcoustID** queda solo como proveedor legado explícito | Subida opt-in, límite 10 MB, sin reintentos automáticos y bloqueo del baúl antes de red. Fallback textual Deezer/iTunes cuando no hay configuración o no hay match; toda coincidencia requiere revisión antes de escribir. Falta prueba con token y dispositivo | 🚧 · 🔴 |
 | C2 | **IA (género/mood/instrumentos)** | **MediaPipe Tasks Audio** `com.google.mediapipe:tasks-audio:1.5.0` + YAMNet `yamnet.tflite` (~4 MB, 521 clases AudioSet). Modelo **descargable** (`AudioModelDownloader` → `filesDir/models/`, SHA-256 verificado; no va en el APK) | **Implementado**: `AudioTagService` + `YamnetLabelMap` + botón «Analizar audio con IA» en el editor y descarga en Ajustes → DJ IA; minSdk 28 (degrada con aviso en <28) | ✅ · 🔴 |
 | C3 | Reconocimiento del entorno | `AudioRecord` (mic) o `AudioPlaybackCapture` (API 29+) | Botón "reconocer" que graba ~10s; permiso `RECORD_AUDIO`; opt-in | 💡 · 🔴 |
 | C4 | Dedup por huella | Chromaprint (C1) + **distancia Hamming** entre fingerprints (`FingerprintDecoder`, umbral 0.30) | **Implementado**: `DuplicateScanRepository` + `DuplicateScanActivity` (menú ⋮), cancelación cooperativa; nunca borra ni mueve (Regla 9) | ✅ · 🟡 |
@@ -142,7 +142,7 @@
 | F4 | Acceso oculto | 3 toques (modo privado stats) + long-press (baúl) (hecho) | — | ✅ · 🟢 |
 | F5 | Stats separadas | `includeVault` (hecho) | — | ✅ · 🟢 |
 | F6 | Backup/export | Export cifrado | Riesgo al desinstalar; documentar | 💡 · 🟡 |
-| N12 | Fugas del baúl en superficies externas | `VaultPresentationPolicy` + presentación genérica | MediaService y Android Auto ya usan la política; lockscreen, Drive Mode, widgets, caché/compartición y tests de fuga siguen pendientes | 🚧 · 🔴 |
+| N12 | Fugas del baúl en superficies externas | `VaultPresentationPolicy` + `Song.isVaultContent()` + presentación genérica | MediaService, Android Auto, notificaciones, lockscreen, Drive Mode, widgets y recents usan la presentación sanitizada; compartición del baúl bloqueada. Caché/logs y validación en dispositivo siguen pendientes | 🚧 · 🔴 |
 
 ---
 

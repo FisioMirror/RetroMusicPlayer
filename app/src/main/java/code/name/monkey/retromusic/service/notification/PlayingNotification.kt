@@ -41,7 +41,7 @@ import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_REWIND
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_SKIP
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_TOGGLE_PAUSE
 import code.name.monkey.retromusic.service.MusicService.Companion.TOGGLE_FAVORITE
-import code.name.monkey.retromusic.service.vault.VaultSong
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import code.name.monkey.retromusic.util.VaultNotificationMode
 import code.name.monkey.retromusic.util.PreferenceUtil
@@ -119,7 +119,7 @@ class PlayingNotification(
 
     fun updateMetadata(song: Song, onUpdate: () -> Unit) {
         if (song == Song.emptySong) return
-        isVaultTrack = song is VaultSong
+        isVaultTrack = song.isVaultContent()
         clearAlbumAccent()
 
         if (isVaultTrack) {

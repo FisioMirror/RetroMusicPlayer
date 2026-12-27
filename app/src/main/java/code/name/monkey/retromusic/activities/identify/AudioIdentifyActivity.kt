@@ -381,7 +381,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
     }
 
     private fun updateStatus() {
-        if (identifyKeys.appKey.isBlank()) {
+        if (!identifyKeys.canIdentifyWithAudd() && !identifyKeys.canIdentifyWithAcoustid()) {
             binding.tvStatus.text = getString(R.string.identify_not_configured)
         }
     }

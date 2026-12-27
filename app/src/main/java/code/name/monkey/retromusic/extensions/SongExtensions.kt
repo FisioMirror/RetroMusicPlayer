@@ -3,7 +3,7 @@ package code.name.monkey.retromusic.extensions
 import android.support.v4.media.MediaDescriptionCompat
 import android.support.v4.media.session.MediaSessionCompat.QueueItem
 import code.name.monkey.retromusic.model.Song
-import code.name.monkey.retromusic.service.vault.VaultSong
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.MusicUtil
 
 val Song.uri get() = MusicUtil.getSongFileUri(songId = id)
@@ -15,7 +15,7 @@ fun ArrayList<Song>.toMediaSessionQueue(
     privateTrackSubtitle: String = ""
 ): List<QueueItem> {
     return map { song ->
-        val isPrivate = song is VaultSong
+        val isPrivate = song.isVaultContent()
         val mediaDescription = MediaDescriptionCompat.Builder()
             .setMediaId(song.id.toString())
             .setTitle(if (isPrivate) privateTrackTitle else song.title)

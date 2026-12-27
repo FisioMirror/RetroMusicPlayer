@@ -26,6 +26,7 @@ import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.model.lyrics.AbsSynchronizedLyrics
 import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.repository.SongRepository
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
@@ -42,6 +43,7 @@ import java.util.regex.Pattern
 
 object MusicUtil : KoinComponent {
     fun createShareSongFileIntent(context: Context, song: Song): Intent {
+        if (song.isVaultContent()) throw SecurityException("Vault sharing is disabled")
         return Intent().apply {
             action = Intent.ACTION_SEND
             putExtra(
@@ -61,6 +63,7 @@ object MusicUtil : KoinComponent {
     }
 
     fun createShareMultipleSongIntent(context: Context, songs: List<Song>): Intent {
+        if (songs.any { it.isVaultContent() }) throw SecurityException("Vault sharing is disabled")
         return Intent().apply {
             action = Intent.ACTION_SEND_MULTIPLE
             type = "audio/*"

@@ -29,6 +29,7 @@ import code.name.monkey.retromusic.fragments.genres.GenreDetailsViewModel
 import code.name.monkey.retromusic.fragments.playlists.PlaylistDetailsViewModel
 import code.name.monkey.retromusic.model.Genre
 import code.name.monkey.retromusic.network.AcoustidService
+import code.name.monkey.retromusic.network.AuddService
 import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.network.ElevenLabsService
 import code.name.monkey.retromusic.network.LastFmScrobbleService
@@ -77,6 +78,7 @@ val networkModule = module {
     }
     // C1 — identificación por huella (clientes propios: timeouts distintos a Last.fm).
     single { AcoustidService() }
+    single { AuddService() }
     single { MusicBrainzService() }
     // A6 — imágenes de artista: Fanart.tv (key del usuario) y TheAudioDB (clave pública "123").
     single { FanartTvService(FanartTvService.createDefaultClient()) }
@@ -283,10 +285,10 @@ private val dataModule = module {
     } bind RemoteStatsRepository::class
 
     single {
-        IdentifyRepository(get(), get(), get(), context = androidContext())
+        IdentifyRepository(get(), get(), get(), get(), context = androidContext())
     }
 
-    // A2 — revisión en lote de discrepancias de artista (AcoustID + MusicBrainz).
+    // A2 — revisión en lote de discrepancias de artista con el proveedor configurado.
     single {
         ArtistMismatchScanRepository(
             androidContext(),

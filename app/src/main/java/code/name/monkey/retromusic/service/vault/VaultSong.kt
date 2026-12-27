@@ -14,9 +14,12 @@
  */
 package code.name.monkey.retromusic.service.vault
 
+import android.content.Context
 import android.net.Uri
+import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.uri
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import java.io.File
 
 /**
@@ -73,6 +76,33 @@ class VaultSong(
         /** True si el id pertenece al rango sintético del baúl (procedencia, no path). */
         fun isVaultId(songId: Long): Boolean = songId >= VAULT_ID_BASE
     }
+}
+
+fun Song.isVaultContent(): Boolean = this is VaultSong || VaultSong.isVaultId(id)
+
+fun Song.forExternalPresentation(context: Context): Song {
+    val allowRealMetadata = VaultPresentationPolicy.allowRealMetadata(
+        isVault = isVaultContent(),
+        panoScrobbleOptIn = ScrobbleKeyProvider(context).vaultPanoScrobbleOptIn
+    )
+    if (allowRealMetadata) return this
+    val genericTitle = context.getString(R.string.vault_notification_title)
+    val genericSubtitle = context.getString(R.string.vault_notification_text)
+    return Song(
+        id = id,
+        title = genericTitle,
+        trackNumber = 0,
+        year = 0,
+        duration = duration,
+        data = "",
+        dateModified = dateModified,
+        albumId = -1,
+        albumName = genericSubtitle,
+        artistId = 0,
+        artistName = genericSubtitle,
+        composer = "",
+        albumArtist = ""
+    )
 }
 
 /**
