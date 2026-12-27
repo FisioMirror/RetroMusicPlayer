@@ -343,10 +343,11 @@ class ScrobbleDispatcherTest {
 
         dispatcher.ingestPendingEvents()
 
-        // Dar tiempo al flush disparado por ingestPendingEvents (LB_SPACING_MS = 1100 ms).
-        delay(2_500)
-        assertEquals(1, listenBrainz.calls.size)
-        assertEquals(0, queue.pendingCount.value.toInt())
+        // El flush del dispatcher corre en su propio scope (Dispatchers.IO, independiente
+        // del runBlocking del test). Esperamos activamente a que envíe el backlog, con timeout.
+        awaitUntil(description = "backlog enviado a ListenBrainz") {
+            listenBrainz.calls.size == 1 && queue.pendingCount.value == 0
+        }
         val request = listenBrainz.calls.single().second
         assertEquals(1, request.payload.size)
         assertEquals(recent.startedAt / 1000, request.payload.single().listenedAt)
