@@ -88,6 +88,14 @@
             android:summary="@string/scrobble_vault_pano_warning"
             android:title="@string/scrobble_vault_pano" />
 
+        <!-- E1: aviso de doble scrobble -->
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="avoid_double_scrobble"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/scrobble_double_warning_summary"
+            android:title="@string/scrobble_double_warning_title" />
+
         <ListPreference
             android:defaultValue="discreet"
             android:entries="@array/vault_notification_mode_entries"

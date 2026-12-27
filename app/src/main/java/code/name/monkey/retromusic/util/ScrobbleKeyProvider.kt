@@ -47,6 +47,9 @@ class ScrobbleKeyProvider(context: Context) {
         Context.MODE_PRIVATE
     )
 
+    /** Contexto para consultas de PackageManager (ej. detectar Pano Scrobbler instalado). */
+    val context: Context = context.applicationContext
+
     // ---- ListenBrainz ----
 
     /** User token de ListenBrainz (listenbrainz.org/settings). Se envía como `Authorization: Token <token>`. */
@@ -127,6 +130,15 @@ class ScrobbleKeyProvider(context: Context) {
         get() = prefs.getBoolean(KEY_VAULT_PANO_OPT_IN, false)
         set(value) = prefs.edit().putBoolean(KEY_VAULT_PANO_OPT_IN, value).apply()
 
+    /**
+     * E1 — Si está activado, el usuario ha sido advertido del riesgo de doble scrobble
+     * (Pano instalado + scrobbling nativo activo) y ha optado por continuar de todas formas.
+     * Default: false.
+     */
+    var avoidDoubleScrobble: Boolean
+        get() = prefs.getBoolean(KEY_AVOID_DOUBLE_SCROBBLE, false)
+        set(value) = prefs.edit().putBoolean(KEY_AVOID_DOUBLE_SCROBBLE, value).apply()
+
     var vaultNotificationMode: VaultNotificationMode
         get() = VaultNotificationMode.from(prefs.getString(KEY_VAULT_NOTIFICATION_MODE, null))
         set(value) = prefs.edit().putString(KEY_VAULT_NOTIFICATION_MODE, value.value).apply()
@@ -136,6 +148,16 @@ class ScrobbleKeyProvider(context: Context) {
 
     /** true si al menos un destino de scrobbling está listo para enviar. */
     fun hasAnyDestination(): Boolean = hasListenBrainz() || hasLastFm()
+
+    /**
+     * E1 — true si hay riesgo de doble scrobble: Pano Scrobbler está instalado
+     * Y el scrobbling nativo (ListenBrainz o Last.fm) está activo.
+     * Si [avoidDoubleScrobble] ya está activado, el usuario fue advertido y eligió continuar.
+     */
+    fun hasDoubleScrobbleRisk(): Boolean {
+        if (avoidDoubleScrobble) return false
+        return PanoScrobblerDetector.isInstalled(context) && hasAnyDestination()
+    }
 
     /** Borra TODAS las credenciales y preferencias (la UI lo expone como "Desconfigurar scrobbling"). */
     fun clear() = prefs.edit().clear().apply()
@@ -154,5 +176,8 @@ class ScrobbleKeyProvider(context: Context) {
         const val KEY_VAULT_LFM_OPT_IN = "vault_scrobble_lastfm_opt_in"
         const val KEY_VAULT_PANO_OPT_IN = "vault_scrobble_pano_opt_in"
         const val KEY_VAULT_NOTIFICATION_MODE = "vault_notification_mode"
+
+        /** E1: usuario fue advertido del riesgo de doble scrobble y eligió continuar. */
+        const val KEY_AVOID_DOUBLE_SCROBBLE = "avoid_double_scrobble"
     }
 }
