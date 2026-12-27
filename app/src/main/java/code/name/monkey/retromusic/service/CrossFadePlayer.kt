@@ -501,7 +501,6 @@ fun MediaPlayer.setPlaybackSpeedPitch(speed: Float, pitch: Float) {
 object CrossFadeMarkerSource {
     /** Marcadores de silencio del próximo track, o null si no hay datos disponibles. */
     var markers: SilenceDetector.Markers? = null
-        private set
 
     /** Establece los marcadores del próximo track. */
     fun setMarkers(markers: SilenceDetector.Markers?) {
