@@ -24,6 +24,7 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.activities.tagflow.ArtistMismatchActivity
+import code.name.monkey.retromusic.activities.tagflow.TagAutomationActivity
 import code.name.monkey.retromusic.databinding.ActivityAudioIdentifyBinding
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.showToast
@@ -91,6 +92,9 @@ class AudioIdentifyActivity : AppCompatActivity() {
             if (ensureKeysConfigured()) {
                 startActivity(ArtistMismatchActivity.newIntent(this))
             }
+        }
+        binding.btnTagAutomation.setOnClickListener {
+            startActivity(Intent(this, TagAutomationActivity::class.java))
         }
         binding.btnPendingTags.setOnClickListener { showPendingQueue() }
         binding.btnCancelScan.setOnClickListener {

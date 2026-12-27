@@ -1074,6 +1074,11 @@
     <string name="batch_tag_hint_key">Tonalidad</string>
     <string name="batch_tag_hint_comment">Comentario</string>
     <string name="batch_tag_nothing_to_undo">No hay nada que deshacer.</string>
+    <string name="batch_tag_backup_error">No se pudo guardar el backup previo; no se modificaron los archivos.</string>
+    <string name="batch_tag_clear_fields">Vaciar campos…</string>
+    <string name="batch_tag_clear_fields_title">Seleccionar campos para vaciar</string>
+    <string name="batch_tag_clear_fields_apply">Vaciar seleccionados</string>
+    <string name="batch_tag_empty_value">(vacío)</string>
     <string name="batch_tag_clean_titles">Limpiar títulos</string>
     <string name="batch_tag_clean_preview_title">Limpiar títulos basura</string>
     <string name="batch_tag_clean_apply">Limpiar</string>

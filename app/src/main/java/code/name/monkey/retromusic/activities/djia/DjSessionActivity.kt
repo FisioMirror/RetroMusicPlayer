@@ -47,6 +47,8 @@ import code.name.monkey.retromusic.repository.AppActivityKind
 import code.name.monkey.retromusic.repository.AppActivityRepository
 import code.name.monkey.retromusic.repository.IdentifyRepository
 import code.name.monkey.retromusic.repository.MetadataRepository
+import code.name.monkey.retromusic.repository.PendingTagItem
+import code.name.monkey.retromusic.repository.PendingTagQueueRepository
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.repository.TrackMetadata
@@ -111,6 +113,7 @@ class DjSessionActivity : AppCompatActivity() {
     private val metadataRepository by inject<MetadataRepository>()
     private val identifyRepository by inject<IdentifyRepository>()
     private val identifyKeys by inject<IdentifyKeyProvider>()
+    private val pendingTags by inject<PendingTagQueueRepository>()
     private val audioModelDownloader by inject<AudioModelDownloader>()
     private val nvidiaAiAssistant by inject<NvidiaAiMetadataAssistant>()
     private val nvidiaAiKeyProvider by inject<NvidiaAiKeyProvider>()
@@ -126,6 +129,22 @@ class DjSessionActivity : AppCompatActivity() {
     private var enrichmentJob: Job? = null
     private var healthScanJob: Job? = null
     private var pendingTagEditorSong: Song? = null
+    private val tagEditorLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val song = pendingTagEditorSong
+        pendingTagEditorSong = null
+        binding.btnOpenTagEditor.visibility = View.GONE
+        if (song != null) {
+            lifecycleScope.launch {
+                withContext(Dispatchers.IO) { pendingTags.remove(song.id) }
+                librarySongs = emptyList()
+                audioFeatures = emptyMap()
+                identifyRepository.clearCache()
+                rebuild()
+            }
+        }
+    }
     private var audioFeatures = emptyMap<Long, DjIaEngine.MixAudioFeatures>()
     private var rescuePlan: RescueSessionPlanner.RescuePlan? = null
     /** IDs de deep cuts y throwbacks de la sesión actual (calculadas en [rebuild]). */
@@ -1549,6 +1568,9 @@ class DjSessionActivity : AppCompatActivity() {
             return
         }
         pendingTagEditorSong = song
+        lifecycleScope.launch(Dispatchers.IO) {
+            pendingTags.enqueue(PendingTagItem.from(song, reason))
+        }
         binding.tvAnalysisStatus.text = getString(
             R.string.dj_session_enrich_editor_hint,
             reason
@@ -1571,7 +1593,8 @@ class DjSessionActivity : AppCompatActivity() {
         album?.let { intent.putExtra(SongTagEditorActivity.EXTRA_SUGGESTED_ALBUM, it) }
         year?.let { intent.putExtra(SongTagEditorActivity.EXTRA_SUGGESTED_YEAR, it) }
         genre?.let { intent.putExtra(SongTagEditorActivity.EXTRA_SUGGESTED_GENRE, it) }
-        startActivity(intent)
+        pendingTagEditorSong = song
+        tagEditorLauncher.launch(intent)
     }
 
     private fun isVaultSong(song: Song): Boolean {

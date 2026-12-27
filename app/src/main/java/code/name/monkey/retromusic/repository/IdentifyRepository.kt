@@ -20,6 +20,7 @@ import code.name.monkey.retromusic.network.HttpRateLimiter
 import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.service.identify.FingerprintService
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -32,6 +33,11 @@ data class IdentifyResult(
     val track: IdentifiedTrack? = null,
     val error: String? = null,
     val fromCache: Boolean = false
+)
+
+data class IdentifyCandidatesResult(
+    val candidates: List<IdentifiedTrack> = emptyList(),
+    val error: String? = null
 )
 
 data class IdentifiedTrack(
@@ -101,6 +107,7 @@ class IdentifyRepository(
     private val keys: IdentifyKeyProvider
 ) {
     private val cache = LruCache<String, IdentifyResult>(32)
+    private val candidateCache = LruCache<String, IdentifyCandidatesResult>(32)
 
     suspend fun identify(file: File): IdentifyResult = withContext(Dispatchers.IO) {
         val cacheKey = "${file.absolutePath}:${file.lastModified()}"
@@ -204,5 +211,81 @@ class IdentifyRepository(
         result
     }
 
-    fun clearCache() = cache.evictAll()
+    suspend fun identifyCandidates(file: File): IdentifyCandidatesResult = withContext(Dispatchers.IO) {
+        val cacheKey = "${file.absolutePath}:${file.lastModified()}"
+        candidateCache.get(cacheKey)?.let { return@withContext it }
+        if (!keys.hasAppKey()) {
+            return@withContext IdentifyCandidatesResult(
+                error = "Falta la key de AcoustID. Configurala en Preferencias → DJ IA."
+            )
+        }
+        val fingerprint = FingerprintService.generateFingerprint(file)
+            ?: return@withContext IdentifyCandidatesResult(
+                error = FingerprintService.lastError()
+                    ?: "No se pudo generar la huella (librería nativa no disponible o archivo ilegible)."
+            )
+        val (duration, fp) = fingerprint
+        val response = try {
+            HttpRateLimiter.withRetryOnRateLimit {
+                HttpRateLimiter.acquire(
+                    HttpRateLimiter.ACOUSTID,
+                    HttpRateLimiter.ACOUSTID_INTERVAL_MS
+                )
+                acoustid.lookupPost(
+                    client = keys.appKey,
+                    fingerprint = fp,
+                    duration = duration,
+                    user = keys.userKey.ifBlank { null },
+                    appKey = keys.appKey,
+                    userKey = keys.userKey.ifBlank { null }
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return@withContext IdentifyCandidatesResult(
+                error = "AcoustID no respondió (${e.javaClass.simpleName})."
+            )
+        } ?: return@withContext IdentifyCandidatesResult(
+            error = "AcoustID está limitando pedidos; probá de nuevo en unos segundos."
+        )
+        if (!response.status.equals("ok", ignoreCase = true)) {
+            return@withContext IdentifyCandidatesResult(
+                error = "AcoustID: ${response.error?.message ?: "error ${response.error?.code ?: "desconocido"}"}"
+            )
+        }
+        val candidates = response.results.orEmpty().flatMap { result ->
+            val score = ((result.score ?: 0.0) * 100).toFloat()
+            result.recordings.orEmpty().mapNotNull { recording ->
+                if (recording.id.isNullOrBlank()) return@mapNotNull null
+                IdentifiedTrack(
+                    acoustId = result.id,
+                    mbid = recording.id,
+                    title = recording.title,
+                    artist = recording.artists?.firstOrNull()?.name,
+                    album = recording.releaseGroups?.firstOrNull()?.title,
+                    genre = null,
+                    year = null,
+                    score = score,
+                    durationSeconds = duration
+                )
+            }
+        }.sortedWith(
+            compareByDescending<IdentifiedTrack> { it.score }
+                .thenBy { it.title.orEmpty() }
+                .thenBy { it.artist.orEmpty() }
+        ).distinctBy { it.mbid }.take(5)
+        val result = if (candidates.isEmpty()) {
+            IdentifyCandidatesResult(error = "Sin coincidencias en AcoustID.")
+        } else {
+            IdentifyCandidatesResult(candidates = candidates)
+        }
+        candidateCache.put(cacheKey, result)
+        result
+    }
+
+    fun clearCache() {
+        cache.evictAll()
+        candidateCache.evictAll()
+    }
 }

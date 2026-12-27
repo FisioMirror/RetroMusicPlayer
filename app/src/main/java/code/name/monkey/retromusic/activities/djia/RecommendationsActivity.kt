@@ -13,17 +13,22 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
+import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.databinding.ActivityRecommendationsBinding
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.repository.PendingTagItem
+import code.name.monkey.retromusic.repository.PendingTagQueueRepository
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.service.djia.RecommendationEngine
@@ -31,10 +36,12 @@ import code.name.monkey.retromusic.service.djia.RecommendationEngine.RecCandidat
 import code.name.monkey.retromusic.service.djia.RecommendationEngine.RecOptions
 import code.name.monkey.retromusic.service.djia.TasteProfile
 import code.name.monkey.retromusic.service.djia.TrackSimilarity
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
+import java.io.File
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -52,7 +59,21 @@ class RecommendationsActivity : AppCompatActivity() {
     private val songRepository by inject<SongRepository>()
     private val audioFeaturesDao by inject<DjAudioFeaturesDao>()
     private val statsRepository by inject<StatsRepository>()
+    private val pendingTags by inject<PendingTagQueueRepository>()
     private val adapter = RecommendationsAdapter()
+    private var editingSong: Song? = null
+    private val tagEditorLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val song = editingSong
+        editingSong = null
+        if (song != null) {
+            lifecycleScope.launch {
+                withContext(Dispatchers.IO) { pendingTags.remove(song.id) }
+                load()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,6 +89,7 @@ class RecommendationsActivity : AppCompatActivity() {
         adapter.onPlay = { song ->
             MusicPlayerRemote.openQueue(listOf(song), 0, true)
         }
+        adapter.onEdit = ::openTagEditor
 
         binding.btnPlayAll.setOnClickListener {
             val songs = adapter.recommendedSongs()
@@ -85,6 +107,20 @@ class RecommendationsActivity : AppCompatActivity() {
         } else {
             super.onOptionsItemSelected(item)
         }
+
+    private fun openTagEditor(song: Song) {
+        if (VaultCryptoStore.isVaultFile(this, File(song.data))) {
+            Toast.makeText(this, R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG).show()
+            return
+        }
+        editingSong = song
+        lifecycleScope.launch(Dispatchers.IO) {
+            pendingTags.enqueue(PendingTagItem.from(song, "DJ: metadatos incompletos"))
+        }
+        val intent = Intent(this, SongTagEditorActivity::class.java)
+            .putExtra(AbsTagEditorActivity.EXTRA_ID, song.id)
+        tagEditorLauncher.launch(intent)
+    }
 
     private fun load() {
         binding.progress.visibility = View.VISIBLE
@@ -232,6 +268,7 @@ class RecommendationsActivity : AppCompatActivity() {
 
         private val items = mutableListOf<Pair<RecommendationEngine.Recommendation, Song>>()
         var onPlay: ((Song) -> Unit)? = null
+        var onEdit: ((Song) -> Unit)? = null
 
         fun submit(newItems: List<Pair<RecommendationEngine.Recommendation, Song>>) {
             items.clear()
@@ -261,6 +298,7 @@ class RecommendationsActivity : AppCompatActivity() {
                 rec.reason
             )
             holder.btnPlay.setOnClickListener { onPlay?.invoke(song) }
+            holder.btnEdit.setOnClickListener { onEdit?.invoke(song) }
         }
 
         class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -268,6 +306,7 @@ class RecommendationsActivity : AppCompatActivity() {
             val artist: TextView = view.findViewById(R.id.artist)
             val detail: TextView = view.findViewById(R.id.detail)
             val btnPlay: MaterialButton = view.findViewById(R.id.btnPlay)
+            val btnEdit: MaterialButton = view.findViewById(R.id.btnEdit)
         }
     }
 }

@@ -49,6 +49,8 @@ import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
 import code.name.monkey.retromusic.service.djia.DjVoiceElevenLabs
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.FingerprintService
+import code.name.monkey.retromusic.service.tagflow.TagBackupRepository
+import code.name.monkey.retromusic.service.tagflow.TagSnapshotStore
 import code.name.monkey.retromusic.util.ElevenLabsKeyProvider
 import code.name.monkey.retromusic.util.ArtistImageKeyProvider
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
@@ -200,6 +202,8 @@ private val dataModule = module {
     single { AppActivityRepository(androidContext()) }
 
     single { PendingTagQueueRepository(androidContext()) }
+    single { TagSnapshotStore(androidContext()) }
+    single { TagBackupRepository(androidContext(), get()) }
 
     single {
         RealRepository(

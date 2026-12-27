@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tag_automation_title">Edición automática de etiquetas</string>
+    <string name="tag_automation_threshold_hint">Umbral de coincidencia (%)</string>
+    <string name="tag_automation_threshold_default">85</string>
+    <string name="tag_automation_automatic">Automático</string>
+    <string name="tag_automation_semi">Semiautomático: elegir candidata</string>
+    <string name="tag_automation_choose">Elegir candidata</string>
+    <string name="tag_automation_undo">Deshacer</string>
+    <string name="tag_automation_keys_missing">Configurá la key de AcoustID antes de escanear.</string>
+    <string name="tag_automation_configure">Configurar AcoustID</string>
+    <string name="tag_automation_app_key">Key de aplicación</string>
+    <string name="tag_automation_user_key">Key de usuario (opcional)</string>
+    <string name="tag_automation_keys_saved">Keys guardadas.</string>
+    <string name="tag_automation_invalid_threshold">Ingresá un porcentaje entre 0 y 100.</string>
+    <string name="tag_automation_scanning">Escaneando %1$d de %2$d…</string>
+    <string name="tag_automation_cancelled">Escaneo cancelado.</string>
+    <string name="tag_automation_error">No se pudo completar el escaneo: %1$s</string>
+    <string name="tag_automation_no_songs">No hay canciones con metadatos incompletos.</string>
+    <string name="tag_automation_no_matches">No hay candidatas sobre el umbral.</string>
+    <string name="tag_automation_found">%1$d canciones con candidatas.</string>
+    <string name="tag_automation_confirm_automatic">Aplicar %1$d cambios automáticamente?</string>
+    <string name="tag_automation_confirm_message">Se guardará un backup previo y se aplicarán los metadatos de las coincidencias sobre %1$d%%.</string>
+    <string name="tag_automation_apply">Aplicar</string>
+    <string name="tag_automation_applied">%1$d canciones actualizadas, %2$d con errores.</string>
+    <string name="tag_automation_apply_failed">No se pudo aplicar la sugerencia.</string>
+    <string name="tag_automation_backup_error">No se pudo guardar el backup previo; no se modificaron archivos.</string>
+    <string name="tag_automation_candidate">%1$d%% · %2$s — %3$s</string>
+    <string name="tag_automation_candidate_detail">%1$s · %2$s</string>
+    <string name="tag_automation_row_detail">%1$s · %2$s</string>
+    <string name="tag_automation_no_candidates">Sin candidatas: se agrego a pendientes.</string>
+    <string name="tag_automation_confirm_one">¿Aplicar esta sugerencia a “%1$s”?</string>
+    <string name="tag_automation_undo_confirm">¿Revertir la última aplicación automática?</string>
+    <string name="tag_automation_undone">%1$d archivos revertidos.</string>
+    <string name="tag_automation_undo_nothing">No hay cambios para deshacer.</string>
+    <string name="tag_automation_saf_cancelled">La aplicación SAF fue cancelada; no se copiaron cambios.</string>
+</resources>

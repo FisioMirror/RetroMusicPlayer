@@ -31,6 +31,7 @@ import org.jaudiotagger.tag.KeyNotFoundException
 import org.jaudiotagger.tag.TagException
 import org.jaudiotagger.tag.images.AndroidArtwork
 import org.jaudiotagger.tag.images.Artwork
+import org.jaudiotagger.tag.id3.AbstractID3v2Frame
 import org.jaudiotagger.tag.id3.AbstractID3v2Tag
 import org.jaudiotagger.tag.id3.ID3v23Frame
 import org.jaudiotagger.tag.id3.ID3v23Tag
@@ -166,7 +167,11 @@ class TagWriter {
                         }
                         // ----- ReplayGain: campos extra no-FieldKey (TXXX / Vorbis comment) -----
                         if (info.replayGainExtraValues != null) {
-                            escribirCamposReplayGain(tag, info.replayGainExtraValues)
+                            if (info.replayGainDeleteMissing) {
+                                restaurarCamposReplayGain(tag, info.replayGainExtraValues)
+                            } else {
+                                escribirCamposReplayGain(tag, info.replayGainExtraValues)
+                            }
                         }
                         // ----- Letras sincronizadas: escribe/limpia SYLT solo si el texto cambió -----
                         actualizarSylt(
@@ -305,7 +310,11 @@ class TagWriter {
                         }
                         // ----- ReplayGain: campos extra no-FieldKey (TXXX / Vorbis comment) -----
                         if (info.replayGainExtraValues != null) {
-                            escribirCamposReplayGain(tag, info.replayGainExtraValues)
+                            if (info.replayGainDeleteMissing) {
+                                restaurarCamposReplayGain(tag, info.replayGainExtraValues)
+                            } else {
+                                escribirCamposReplayGain(tag, info.replayGainExtraValues)
+                            }
                         }
                         // ----- Letras sincronizadas: escribe/limpia SYLT solo si el texto cambió -----
                         actualizarSylt(
@@ -390,6 +399,47 @@ class TagWriter {
                     }
                 } catch (e: Exception) {
                     Log.e("TagWriter", "No se pudo escribir ReplayGain $clave", e)
+                }
+            }
+        }
+
+        private fun restaurarCamposReplayGain(
+            tag: org.jaudiotagger.tag.Tag,
+            valores: Map<String, String>
+        ) {
+            for ((clave, valor) in valores) {
+                if (valor.isNotBlank()) {
+                    escribirCamposReplayGain(tag, mapOf(clave to valor))
+                    continue
+                }
+                try {
+                    when (tag) {
+                        is AbstractID3v2Tag -> {
+                            val fields = tag.getFields("TXXX")
+                            val iterator = fields.listIterator()
+                            while (iterator.hasNext()) {
+                                val field = iterator.next()
+                                val body = (field as? AbstractID3v2Frame)?.body as? FrameBodyTXXX
+                                if (body?.description?.equals(clave, ignoreCase = true) == true) {
+                                    if (fields.size == 1) {
+                                        tag.removeFrame("TXXX")
+                                    } else {
+                                        iterator.remove()
+                                    }
+                                }
+                            }
+                        }
+                        is VorbisCommentTag -> {
+                            runCatching { tag.deleteField(clave) }
+                            runCatching { tag.deleteField(clave.lowercase()) }
+                        }
+                        else -> {
+                            runCatching { tag.deleteField(clave) }
+                            runCatching { tag.deleteField(clave.lowercase()) }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("TagWriter", "No se pudo borrar ReplayGain $clave", e)
                 }
             }
         }

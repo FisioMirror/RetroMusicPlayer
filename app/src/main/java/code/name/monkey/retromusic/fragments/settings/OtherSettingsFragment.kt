@@ -69,10 +69,7 @@ class OtherSettingsFragment : AbsSettingsFragment() {
     private val libraryViewModel by activityViewModel<LibraryViewModel>()
     private val repository: Repository by inject()
 
-    /** Se inicializa tras onAttach (requireContext disponible). */
-    private val tagBackupRepository: TagBackupRepository by lazy {
-        TagBackupRepository(requireContext().applicationContext)
-    }
+    private val tagBackupRepository: TagBackupRepository by inject()
 
     /** URI del backup que se va a importar (guardado tras la preview, usado al confirmar). */
     private var pendingImportUri: Uri? = null
@@ -297,16 +294,20 @@ class OtherSettingsFragment : AbsSettingsFragment() {
 
     private fun actualizarEstadoUndo() {
         val preferencia = findPreference<Preference>(TAG_BACKUP_UNDO) ?: return
-        val disponible = tagBackupRepository.undoAvailable
-        preferencia.isEnabled = disponible
-        preferencia.isSelectable = disponible
-        if (disponible) {
-            preferencia.summary = getString(
-                R.string.tag_backup_undo_available,
-                tagBackupRepository.lastUndo?.size ?: 0
-            )
-        } else {
-            preferencia.summary = getString(R.string.tag_backup_undo_not_available)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val cantidad = withContext(Dispatchers.IO) {
+                tagBackupRepository.reloadUndoState()
+            }
+            withContext(Dispatchers.Main) {
+                val disponible = cantidad > 0
+                preferencia.isEnabled = disponible
+                preferencia.isSelectable = disponible
+                preferencia.summary = if (disponible) {
+                    getString(R.string.tag_backup_undo_available, cantidad)
+                } else {
+                    getString(R.string.tag_backup_undo_not_available)
+                }
+            }
         }
     }
 
