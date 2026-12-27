@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  I3: el manifiesto de los unit tests (Robolectric con isIncludeAndroidResources=true) no
+  hereda el overrideLibrary del manifiesto principal. MediaPipe Tasks declara minSdk 28 y
+  la app mantiene minSdk 24 con guardias SDK_INT, así que se repite el override acá.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-sdk tools:overrideLibrary="com.google.mediapipe.tasks.audio,com.google.mediapipe.tasks.core" />
+
+</manifest>

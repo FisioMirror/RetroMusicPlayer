@@ -15,7 +15,7 @@ package code.name.monkey.retromusic.db
 
 import android.app.Application
 import android.content.Context
-import androidx.room.Database
+import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
@@ -55,15 +55,27 @@ class RoomMigrationTest {
     }
 
     @Test
-    fun versionDeRoomCoincideConUltimaMigracion() {
-        val annotation = RetroDatabase::class.java.getAnnotation(Database::class.java)
-        assertEquals(29, annotation?.version)
+    fun versionDeRoomYCadenaDeMigracionesCubrenDe23A29() {
         assertEquals(23 to 24, MIGRATION_23_24.startVersion to MIGRATION_23_24.endVersion)
         assertEquals(24 to 25, MIGRATION_24_25.startVersion to MIGRATION_24_25.endVersion)
         assertEquals(25 to 26, MIGRATION_25_26.startVersion to MIGRATION_25_26.endVersion)
         assertEquals(26 to 27, MIGRATION_26_27.startVersion to MIGRATION_26_27.endVersion)
         assertEquals(27 to 28, MIGRATION_27_28.startVersion to MIGRATION_27_28.endVersion)
         assertEquals(28 to 29, MIGRATION_28_29.startVersion to MIGRATION_28_29.endVersion)
+
+        // La base real que genera Room (RetroDatabase_Impl) declara versión 29.
+        val db = Room.databaseBuilder(context, RetroDatabase::class.java, dbName)
+            .addMigrations(
+                MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26,
+                MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29
+            )
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertEquals(29, db.openHelper.readableDatabase.version)
+        } finally {
+            db.close()
+        }
     }
 
     @Test
