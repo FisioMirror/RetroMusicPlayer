@@ -16,6 +16,7 @@ package code.name.monkey.retromusic.repository
 import android.content.Context
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.tagflow.ArtistMismatch
+import code.name.monkey.retromusic.service.tagflow.ArtistMismatchDismissStore
 import code.name.monkey.retromusic.service.tagflow.collect
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import kotlinx.coroutines.CoroutineScope
@@ -36,7 +37,8 @@ import java.io.File
  */
 class ArtistMismatchScanRepository(
     private val context: Context,
-    private val identifyRepository: IdentifyRepository
+    private val identifyRepository: IdentifyRepository,
+    private val dismissStore: ArtistMismatchDismissStore = ArtistMismatchDismissStore(context)
 ) {
 
     private val jobLock = Any()
@@ -49,6 +51,12 @@ class ArtistMismatchScanRepository(
 
     /** Cancela el escaneo en curso (cooperativo: se respeta entre canciones). No borra nada. */
     fun cancel() = synchronized(jobLock) { scanJob?.cancel() }
+
+    /** Persiste un rechazo para que la misma canción no reaparezca en escaneos posteriores. */
+    fun dismiss(songId: Long) = dismissStore.dismiss(songId)
+
+    /** Revierte un rechazo anterior, si el usuario quiere volver a revisarla. */
+    fun undismiss(songId: Long) = dismissStore.undismiss(songId)
 
     /**
      * Identifica [songs] una a una y devuelve las discrepancias de artista encontradas.
@@ -92,7 +100,7 @@ class ArtistMismatchScanRepository(
                 }
             }
 
-            collect(pairs)
+            collect(pairs).filterNot { dismissStore.isDismissed(it.songId) }
         } finally {
             val job = currentCoroutineContext()[Job]
             synchronized(jobLock) {

@@ -49,7 +49,7 @@ import java.io.File
  * Escanea la biblioteca (o los IDs recibidos en [EXTRA_SONG_IDS]) con
  * [ArtistMismatchScanRepository] y muestra cada posible artista incorrecto para que el
  * usuario decida fila a fila: [Aplicar artista] escribe el tag (nunca automático) y
- * [Descartar] solo quita la fila en memoria.
+ * [Descartar] persiste el rechazo para no volver a mostrarla en escaneos posteriores.
  *
  * Regla del inventario: NUNCA se escriben etiquetas sin un toque explícito del usuario.
  */
@@ -207,8 +207,9 @@ class ArtistMismatchActivity : AppCompatActivity() {
         }
     }
 
-    /** Usuario tocó [Descartar]: quita la fila solo en memoria (no persiste "descartado"). */
+    /** Usuario tocó [Descartar]: persiste el rechazo y quita la fila de la revisión actual. */
     private fun onDismissArtist(mismatch: ArtistMismatch) {
+        scanRepository.dismiss(mismatch.songId)
         adapter.removeBySongId(mismatch.songId)
         updateEmptyState()
     }
