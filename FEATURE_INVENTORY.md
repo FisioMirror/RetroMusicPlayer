@@ -59,7 +59,7 @@
 
 | ID | Función | Descripción | Estado | Principal | Alternativas | Notas |
 |---|---|---|---|---|---|---|
-| E1 | Compatibilidad Pano Scrobbler | Broadcasts `com.android.music.*` + MediaSession | ✅/📐 | Repo | — | Ya pasivo; verificar en dispositivo |
+| E1 | Compatibilidad Pano Scrobbler | Broadcasts `com.android.music.*` + MediaSession | 🚧 | Repo | — | **Cableado 27-dic**: `PanoScrobblerDetector` detecta si Pano está instalado (`kawaiiDango.pano.scrobbler`). `ScrobbleKeyProvider.hasDoubleScrobbleRisk()` combina Pano instalado + nativo activo. `ScrobbleSettingsFragment` muestra aviso al activar LB/Last.fm con preferencia `avoid_double_scrobble` para no volver a mostrar. Queda verificar en dispositivo. |
 | E2 | Scrobbling nativo Last.fm | Auth + `track.scrobble` | ✅ | Last.fm API | — | **Cableado 21-dic**: `LastFmScrobbleService` (firma `api_sig` MD5 verificada contra el endpoint real: con secret falso devuelve error 13, no el gate 400) + login `auth.getMobileSession` + UI en Ajustes → Scrobbling. Scrobblear es gratis; las lecturas siguen siendo Pro (no se usan) |
 | E3 | Scrobbling ListenBrainz | `submit-listens` | ✅ | ListenBrainz API | Libre.fm | **Cableado 21-dic**: `ListenBrainzService` (`POST 1/submit-listens`, `single`/`import`, epoch en segundos, User-Agent obligatorio). Endpoint verificado con curl (401 sin token) |
 | E4 | Cola offline de scrobbles | Room + WorkManager + backoff | ✅ | WorkManager | — | **Decisión**: JSON atómico en `filesDir` (tmp+rename), **sin tabla Room ni migración** y sin WorkManager (no está en el gradle): tope 500 items, expiración 14 días, backoff exponencial 60 s→30 min + jitter, respeta `X-RateLimit-Reset-In` (LB) y el error 29 (LF). Push desde `PlayEventRecorder.trackCompleted` + pull de backlog por watermark |
@@ -251,9 +251,9 @@
 | N12 | Fugas del baúl (recientes, capturas, Android Auto, widgets, logs) | F | 💡 | Auditoría + `FLAG_SECURE`, PIN/biometría, MediaSession “Audio privado”. |
 | N13 | Centro de tareas único (análisis, descargas, modelos; pausa) | I · J | 💡 | Necesario para presupuesto por modo y reanudación. |
 | N14 | Privacidad y red (pantalla de qué sale del teléfono y cortar) | I | 💡 | Complementa regla 8 (baúl fuera de red). |
-| K1 | Ingesta PoC: enlace → staging temporal (`StagingAssetDraft`) | Y | 💡 | Validar cabecera antes de indexar; `source = youtube` en `play_events`. |
-| K2 | Ingesta PoC: análisis/limpieza/match y duplicado previo | Y · A · C | 💡 | `TitleCleaner`, `CoverArtService`, `DuplicateScanRepository`. |
-| K3 | Ingesta PoC: confirmar → guardar y reproducir | Y · G | 💡 | Hoja inferior con pasos saltables (N3). |
+| K1 | Ingesta PoC: enlace → staging temporal (`StagingAssetDraft`) | Y | 🚧 | `StagingAssetDraft.kt` creado con estados, SHA-256, fábrica desde archivo/URI. Queda validar cabecera con `MediaExtractor`. |
+| K2 | Ingesta PoC: análisis/limpieza/match y duplicado previo | Y · A · C | 💡 | `TitleCleaner`, `CoverArtService`, `DuplicateScanRepository` ya existen. Queda integrar en hoja de importación. |
+| K3 | Ingesta PoC: confirmar → guardar y reproducir | Y · G | 💡 | Hoja inferior con pasos saltables (N3) pendiente de UI. |
 | B6 | **Traducción de letras** (alias “B5-T” en la investigación del usuario) | B | 💡 | B5 sigue siendo letras remotas; diseño en `06-traduccion-letras.md` + validación por bloques numerados y caché `lyricsSha256+targetLang+modelo` (`08`). |
 
 ### Decisiones adoptadas (investigación 26-dic)
