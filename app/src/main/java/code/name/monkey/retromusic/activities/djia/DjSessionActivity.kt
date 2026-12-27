@@ -1004,11 +1004,7 @@ class DjSessionActivity : AppCompatActivity() {
         }
         runEnrichment(song, R.string.dj_session_enrich_working) {
             val metadata = withContext(Dispatchers.IO) {
-                metadataRepository.searchByText(
-                    TitleCleaner.clean(song.title),
-                    song.artistName,
-                    (song.duration / 1000L).toInt().takeIf { it > 0 }
-                )
+                metadataRepository.searchByText(song)
             }
             if (metadata == null) {
                 showTagEditorFallback(song, getString(R.string.dj_session_enrich_no_match))

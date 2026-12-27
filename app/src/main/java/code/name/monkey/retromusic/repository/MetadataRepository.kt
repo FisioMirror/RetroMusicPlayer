@@ -18,6 +18,7 @@ import android.util.LruCache
 import code.name.monkey.retromusic.lyrics.provider.LyricsOrchestrator
 import code.name.monkey.retromusic.lyrics.provider.LrclibLyricsProvider
 import code.name.monkey.retromusic.lyrics.provider.NetEaseLyricsProvider
+import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.network.HttpRateLimiter
 import code.name.monkey.retromusic.network.LrclibService
@@ -27,6 +28,7 @@ import code.name.monkey.retromusic.network.MbSearchRecord
 import code.name.monkey.retromusic.network.MusicBrainzSearchService
 import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.network.OnlineTrackCandidate
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.TitleCleaner
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +89,15 @@ class MetadataRepository(
         remoteEnabled = PreferenceUtil.lyricsRemoteEnabled,
         neteaseFallback = PreferenceUtil.lyricsNetEaseFallback
     )
+
+    /** Ruta tipada para callers que ya tienen la canción; nunca envía metadatos del baúl. */
+    suspend fun searchByText(
+        song: Song,
+        durationSeconds: Int? = (song.duration / 1000L).toInt().takeIf { it > 0 }
+    ): TrackMetadata? {
+        if (song.isVaultContent()) return null
+        return searchByText(song.title, song.artistName, durationSeconds)
+    }
 
     /**
      * B3 — Busca una pista por título/artista en MusicBrainz y la enriquece por MBID.
@@ -204,6 +215,16 @@ class MetadataRepository(
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** Ruta tipada para letras; el baúl queda fuera de caché y proveedores remotos. */
+    suspend fun fetchLyrics(
+        song: Song,
+        album: String? = song.albumName.takeIf(String::isNotBlank),
+        durationSeconds: Int? = (song.duration / 1000L).toInt().takeIf { it > 0 }
+    ): Pair<String, Boolean>? {
+        if (song.isVaultContent()) return null
+        return fetchLyrics(song.title, song.artistName, album, durationSeconds)
     }
 
     /**
