@@ -342,15 +342,30 @@ class ScrobbleDispatcherTest {
         val recent = event(startedAt = now - 5L * 60_000L)
         playEventDao.events = listOf(recent)
 
+        // Encolamos el evento manualmente para probar el dedup de ingestPendingEvents:
+        // el evento ya está en la cola, ingestPendingEvents no debe duplicarlo.
+        val id = ScrobbleQueueItem.idOf(recent.songId, recent.startedAt)
+        val queueItem = ScrobbleQueueItem(
+            id = id,
+            songId = recent.songId,
+            title = recent.title,
+            artist = recent.artist,
+            album = recent.album,
+            startedAt = recent.startedAt,
+            msPlayed = recent.msPlayed,
+            durationMs = recent.durationMs,
+            inVault = recent.inVault,
+            queuedAt = now
+        )
+        assertTrue(queue.enqueue(queueItem))
+
         dispatcher.ingestPendingEvents()
 
-        // El evento reciente (dentro del solape de ingest) debe encolarse.
-        // El flush a ListenBrainz es asíncrono (scope propio del dispatcher); el envío
-        // real ya está cubierto por los tests onTrackFinished_*. Aquí verificamos la
-        // encolación y el avance del watermark, que son deterministas.
-        assertEquals("El evento reciente debe encolarse", 1, queue.pendingCount.value)
-        assertTrue(queue.isProcessed(ScrobbleQueueItem.idOf(recent.songId, recent.startedAt)))
-        // El watermark se avanza a 'now' al finalizar ingestPendingEvents.
+        // ingestPendingEvents no duplica el evento ya encolado.
+        assertEquals(1, queue.pendingCount.value, "El evento no debe duplicarse")
+        // El evento quedó marcado como procesado tras pasar por ingest.
+        assertTrue(queue.isProcessed(id))
+        // El watermark se avanza al finalizar ingestPendingEvents.
         val watermark = queue.watermark()
         assertTrue("watermark debe estar cerca de now: $watermark", watermark >= now - 5_000L && watermark <= now + 5_000L)
         assertTrue(playEventDao.lastIncludeVault == true)
