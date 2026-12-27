@@ -55,6 +55,7 @@ import code.name.monkey.retromusic.service.tagflow.TagSnapshot
 import code.name.monkey.retromusic.service.tagflow.TagSnapshotCapture
 import code.name.monkey.retromusic.service.tagflow.TagSnapshotStore
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import code.name.monkey.retromusic.service.vault.VaultSong
 import code.name.monkey.retromusic.util.logD
 import code.name.monkey.retromusic.util.logE
 import com.google.android.material.button.MaterialButton
@@ -468,7 +469,17 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
     /** C1: path del primer archivo del editor, para la identificación por huella. */
     protected fun currentSongPath(): String? = songPaths?.firstOrNull()
 
+    protected fun isVaultEditor(): Boolean {
+        if (VaultSong.isVaultId(id)) return true
+        val path = currentSongPath() ?: return false
+        return path.isNotBlank() && VaultCryptoStore.isVaultFile(this, File(path))
+    }
+
     protected fun searchWebFor(vararg keys: String) {
+        if (isVaultEditor()) {
+            showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
+            return
+        }
         val stringBuilder = StringBuilder()
         for (key in keys) {
             stringBuilder.append(key)

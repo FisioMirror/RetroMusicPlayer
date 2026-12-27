@@ -20,7 +20,7 @@ Este permiso no se confunde con los modos visuales `DISCREET`, `BALANCED` y `COM
 - Se agregaron tests Robolectric para presentación de `VaultSong`, IDs sintéticos y canciones públicas.
 - `LyricsFragment`, `CoverLyricsFragment` y `PlayerAlbumCoverFragment` bloquean letras del baúl; `LyricUtil` y `LyricsOrchestrator` agregan guards centrales para no leer archivos ni enviar metadatos a proveedores remotos.
 - `RetroGlideExtension.getSongModel()` devuelve el artwork genérico para `VaultSong`/IDs sintéticos en lugar de recibir `song.data`.
-- Los menús de una y varias canciones bloquean editor, playlist, borrado, renombrado y otras acciones de exportación cuando incluyen el baúl; `SongDetailDialog` muestra sólo presentación genérica.
+- Los menús de una y varias canciones bloquean editor, playlist, borrado, renombrado y otras acciones de exportación cuando incluyen el baúl; `SongDetailDialog` muestra sólo presentación genérica. `AbsTagEditorActivity` y `SongTagEditorActivity` rechazan identificación, IA, metadatos, letras, audio y portadas online cuando el editor recibe un ID/path del baúl.
 - `MusicService`, `SongPlayCountHelper`, `TopPlayedRepository` y `LibraryHealthAnalyzer` excluyen contenido privado de historial, play count, cursores y análisis; los logs de salud ya no incluyen título ni mensaje de excepción.
 - `DjAssistantContextStore` mantiene sólo datos genéricos para pistas del baúl y reinicia superficie, pista y autorización al cerrar pantallas; `VaultPickerFragment` pierde el estado desbloqueado al salir.
 

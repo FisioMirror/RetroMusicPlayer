@@ -523,7 +523,14 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         }
     }
 
+    private fun blockVaultEditor(): Boolean {
+        if (!isVaultEditor()) return false
+        showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
+        return true
+    }
+
     private fun startIdentification() {
+        if (blockVaultEditor()) return
         val path = currentSongPath()
         if (path == null) {
             showToast(R.string.identify_no_match, Toast.LENGTH_SHORT)
@@ -664,6 +671,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
     // ---------- A4/B3/A5: metadatos, letra y portada online ----------
 
     private fun startAiMetadataSuggestion() {
+        if (blockVaultEditor()) return
         if (!nvidiaAiKeys.hasApiKey()) {
             showAiKeyDialog()
             return
@@ -740,6 +748,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
     }
 
     private fun requestAiSuggestion(song: Song) {
+        if (blockVaultEditor()) return
         val progress = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.tag_automation_ai_title)
             .setMessage(R.string.tag_automation_ai_working)
@@ -794,6 +803,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
      * no debería tener que lanzar tres búsquedas para completar una carpeta.
      */
     private fun startMetadataSearch() {
+        if (blockVaultEditor()) return
         val title = binding.songText.text.toString().trim()
         val artist = binding.artistText.text.toString().trim()
         if (title.isEmpty()) {
@@ -878,6 +888,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
 
     /** Carga la portada online con el mismo pipeline del editor (Glide + paleta). */
     private fun loadCoverOnline(url: String) {
+        if (blockVaultEditor()) return
         Glide.with(this@SongTagEditorActivity)
             .asBitmapPalette()
             .load(url)
@@ -938,6 +949,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
      * avisa en `source`, así el usuario sabe por qué el análisis es más burdo.
      */
     private fun startDjAnalyze() {
+        if (blockVaultEditor()) return
         val title = binding.songText.text.toString().trim()
         val songLyrics = lyrics ?: ""
         if (title.isEmpty() && songLyrics.isBlank()) {
@@ -996,6 +1008,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
      * nativo: en este dispositivo conviene no dejar ~15 MB residentes sin uso.
      */
     private fun startAudioAnalysis() {
+        if (blockVaultEditor()) return
         if (!audioModelDownloader.isAvailable()) {
             showToast(R.string.audio_ai_no_model, Toast.LENGTH_LONG)
             return
