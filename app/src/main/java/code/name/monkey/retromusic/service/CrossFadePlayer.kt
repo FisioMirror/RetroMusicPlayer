@@ -130,10 +130,15 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
         }
     }
 
+    /** Factor de volumen de la escena ambiente (1.0f = sin atenuación). Se puede actualizar
+     * desde [AmbientSceneController.currentVolumeFactor()] para aplicar C3 (escena ambiente). */
+    var ambientVolumeFactor: Float = 1f
+
     override fun setVolume(vol: Float): Boolean {
         cancelFade()
+        val effectiveVol = vol * ambientVolumeFactor
         return try {
-            getCurrentPlayer()?.setVolume(vol, vol)
+            getCurrentPlayer()?.setVolume(effectiveVol, effectiveVol)
             true
         } catch (e: IllegalStateException) {
             e.printStackTrace()
