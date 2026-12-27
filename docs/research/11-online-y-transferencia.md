@@ -17,6 +17,7 @@ Esta alternativa no equivale a identificación por huella: es una recuperación 
 - La semilla se excluye de sus propias recomendaciones.
 - Las candidatas sin preview válida se filtran antes de mostrarlas.
 - El preview no es reproducción streaming completa ni descarga persistente.
+- Si la búsqueda online falla o no hay previews válidos, la pantalla vuelve a las recomendaciones locales con un aviso.
 - La reproducción completa requiere un proveedor con playback autorizado y, según el servicio, SDK/OAuth.
 
 ## Transferencia entre servicios

@@ -5,6 +5,7 @@
 **Leyenda esfuerzo:** 🟢 bajo · 🟡 medio · 🔴 alto. **Prioridad:** P1 (núcleo TagFlow) · P2 (alto valor) · P3 (complemento).
 **Referencia de capturas AutomaTag:** `docs/research/10-automatag-capturas.md`.
 **Texto a playlist y transferencias:** `docs/research/12-texto-a-playlist.md`.
+**Privacidad en superficies externas:** `docs/research/13-privacidad-superficies.md`.
 
 **Actualización de editor/IA:** las sugerencias NVIDIA son opt-in y revisables; las candidatas se enriquecen con portada/género/año, las portadas múltiples tienen snapshot binario y el lote cubre ReplayGain/copyright. **Actualización online/identificación:** hay candidatos Deezer/iTunes con previews y fallback textual cuando AcoustID falla; la transferencia entre servicios es un planificador revisable, no escritura en cuentas. **N18** agrega parser/draft/diff/matching offline para texto, CSV y JSON; UI y OAuth siguen pendientes. Estos cambios aún requieren build y tests de CI.
 
@@ -49,7 +50,7 @@
 | A7 | Backup/undo de tags | Snapshot de tags antes de escribir en `BatchTagEditorActivity` | **Undo persistente implementado**: `TagSnapshotStore` (`filesDir/tag_undo.json`, JSON atómico) conserva campos, ausencias, ReplayGain y extras; se integra en backup, lote, automatización y editor individual; también incluye portadas binarias y está expuesto en Ajustes | ✅ · 🟢 |
 | A8 | SAF Android 10+ | `TagWriter.writeTagsToFilesR` (`MediaStore.createWriteRequest` en R+); `SAFUtil` existe | Escribir por SAF cuando el path no es accesible (hoy solo el editor de letras usa SAF); plan B: fork `jaudiotagger-kt` | 🚧 · 🟡 |
 | A9 | Previews de audio | Deezer `preview` 30s / iTunes `previewUrl` | Reproducir preview para confirmar el match antes de aplicar; reutilizado por recomendaciones online | ✅ · 🟢 |
-| N15 | Recomendaciones online | Deezer/iTunes candidates + `OnlineRecommendationPlanner` | Semilla desde la canción actual, scoring por artista/título/duración y preview de 30 s. Full streaming y cuentas requieren proveedor oficial, SDK/OAuth y autorización | 🚧 · 🟡 |
+| N15 | Recomendaciones online | Deezer/iTunes candidates + `OnlineRecommendationPlanner` | Semilla desde la canción actual, scoring por artista/título/duración y preview de 30 s; fallback a recomendaciones locales si online falla o no hay previews. Full streaming y cuentas requieren proveedor oficial, SDK/OAuth y autorización | 🚧 · 🟡 |
 | N16 | Transferencia de playlists | `PlaylistTransferPlanner` + `providerId` | Comparar y revisar coincidencias antes de crear nada. No hay OAuth ni creación en Spotify/Deezer/YouTube Music/Tidal todavía | 🚧 · 🔴 |
 | N18 | Playlists desde texto/CSV/JSON | `PlaylistDraftParser` + `PlaylistDraft` + `PlaylistDraftMatcher` | Parser offline, edición por posición, diff y matching local revisable. UI, adaptador de biblioteca y escritura remota con OAuth pendientes | 🚧 · 🟡 |
 
@@ -141,6 +142,7 @@
 | F4 | Acceso oculto | 3 toques (modo privado stats) + long-press (baúl) (hecho) | — | ✅ · 🟢 |
 | F5 | Stats separadas | `includeVault` (hecho) | — | ✅ · 🟢 |
 | F6 | Backup/export | Export cifrado | Riesgo al desinstalar; documentar | 💡 · 🟡 |
+| N12 | Fugas del baúl en superficies externas | `VaultPresentationPolicy` + presentación genérica | MediaService y Android Auto ya usan la política; lockscreen, Drive Mode, widgets, caché/compartición y tests de fuga siguen pendientes | 🚧 · 🔴 |
 
 ---
 

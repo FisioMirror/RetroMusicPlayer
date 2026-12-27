@@ -44,3 +44,15 @@ Se avanzó en las funciones online solicitadas sin dar por terminadas las integr
 - Se agregaron tests puros para parser, diff y matcher, más `docs/research/12-texto-a-playlist.md` y la entrada `N18`.
 - Verificación estática: diff checks, delimitadores Kotlin y parseo de 579 XML correctos.
 - Pendientes: UI de revisión, adaptador de biblioteca, build/tests en CI y OAuth para escritura remota. No se integraron TuneMyMusic, Soundiiz, YouTube Data API ni yt-dlp.
+
+## Estabilidad online y privacidad de superficies
+
+**Commit:** `59ec84b`
+
+- Si la búsqueda online falla o no hay previews, `RecommendationsActivity` vuelve a las recomendaciones locales con aviso.
+- Se centralizó `VaultPresentationPolicy`: metadatos reales de `VaultSong` requieren el opt-in explícito de Pano/MediaSession.
+- `MusicService` usa esa política y completa el callback al limpiar metadata vacía.
+- `AutoMusicProvider` publica título genérico y sin artwork para el baúl en Android Auto cuando no hay permiso.
+- Se agregaron tests puros de la política y `docs/research/13-privacidad-superficies.md`.
+- Verificación estática: diff checks, delimitadores Kotlin y 579 XML correctos; build/tests siguen pendientes.
+- Pendientes: lockscreen, Drive Mode, widgets, caché/compartición, tests de fuga en dispositivo y UI de N18.
