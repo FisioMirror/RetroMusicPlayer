@@ -58,6 +58,7 @@ import code.name.monkey.retromusic.HOME_ALBUM_GRID_STYLE
 import code.name.monkey.retromusic.HOME_ARTIST_GRID_STYLE
 import code.name.monkey.retromusic.IGNORE_MEDIA_STORE_ARTWORK
 import code.name.monkey.retromusic.INITIALIZED_BLACKLIST
+import code.name.monkey.retromusic.KEY_DISMISSED_SONG_IDS
 import code.name.monkey.retromusic.KEEP_SCREEN_ON
 import code.name.monkey.retromusic.LANGUAGE_NAME
 import code.name.monkey.retromusic.LAST_ADDED_CUTOFF
@@ -984,7 +985,7 @@ object PreferenceUtil {
     // ---- E2/A2 — descartes de canciones (skip/dismiss persistido) ----
 
     /** Ids de canciones descartadas por el usuario (JSON de Set<Long>). */
-    val dismissedSongIds: Set<Long>
+    var dismissedSongIds: Set<Long>
         get() {
             val json = sharedPreferences.getString(KEY_DISMISSED_SONG_IDS, "[]")
             return try {
