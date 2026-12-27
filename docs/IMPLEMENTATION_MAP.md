@@ -4,8 +4,9 @@
 **Regla:** cada función tiene su ruta más eficiente (investigada 21-dic-2026) y una lista de mejoras para sacarle el mayor provecho.
 **Leyenda esfuerzo:** 🟢 bajo · 🟡 medio · 🔴 alto. **Prioridad:** P1 (núcleo TagFlow) · P2 (alto valor) · P3 (complemento).
 **Referencia de capturas AutomaTag:** `docs/research/10-automatag-capturas.md`.
+**Texto a playlist y transferencias:** `docs/research/12-texto-a-playlist.md`.
 
-**Actualización de editor/IA:** las sugerencias NVIDIA son opt-in y revisables; las candidatas se enriquecen con portada/género/año, las portadas múltiples tienen snapshot binario y el lote cubre ReplayGain/copyright. **Actualización online/identificación:** hay candidatos Deezer/iTunes con previews y fallback textual cuando AcoustID falla; la transferencia entre servicios es un planificador revisable, no escritura en cuentas. Estos cambios aún requieren build y tests de CI.
+**Actualización de editor/IA:** las sugerencias NVIDIA son opt-in y revisables; las candidatas se enriquecen con portada/género/año, las portadas múltiples tienen snapshot binario y el lote cubre ReplayGain/copyright. **Actualización online/identificación:** hay candidatos Deezer/iTunes con previews y fallback textual cuando AcoustID falla; la transferencia entre servicios es un planificador revisable, no escritura en cuentas. **N18** agrega parser/draft/diff/matching offline para texto, CSV y JSON; UI y OAuth siguen pendientes. Estos cambios aún requieren build y tests de CI.
 
 ---
 
@@ -50,6 +51,7 @@
 | A9 | Previews de audio | Deezer `preview` 30s / iTunes `previewUrl` | Reproducir preview para confirmar el match antes de aplicar; reutilizado por recomendaciones online | ✅ · 🟢 |
 | N15 | Recomendaciones online | Deezer/iTunes candidates + `OnlineRecommendationPlanner` | Semilla desde la canción actual, scoring por artista/título/duración y preview de 30 s. Full streaming y cuentas requieren proveedor oficial, SDK/OAuth y autorización | 🚧 · 🟡 |
 | N16 | Transferencia de playlists | `PlaylistTransferPlanner` + `providerId` | Comparar y revisar coincidencias antes de crear nada. No hay OAuth ni creación en Spotify/Deezer/YouTube Music/Tidal todavía | 🚧 · 🔴 |
+| N18 | Playlists desde texto/CSV/JSON | `PlaylistDraftParser` + `PlaylistDraft` + `PlaylistDraftMatcher` | Parser offline, edición por posición, diff y matching local revisable. UI, adaptador de biblioteca y escritura remota con OAuth pendientes | 🚧 · 🟡 |
 
 **Pipeline A (orden):** tags locales → si faltan, huella (C1) → MusicBrainz por MBID → CAA → confirmar usuario → `TagWriter.writeTagsToFiles` + `MediaScannerConnection.scanFile`.
 

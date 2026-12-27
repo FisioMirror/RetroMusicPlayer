@@ -1,0 +1,61 @@
+package code.name.monkey.retromusic.service.djia
+
+import code.name.monkey.retromusic.service.staging.PlaylistDraft
+import code.name.monkey.retromusic.service.staging.PlaylistDraftStatus
+
+data class PlaylistDraftSongCandidate(
+    val songId: Long,
+    val title: String,
+    val artist: String = "",
+    val album: String? = null,
+    val durationSeconds: Int? = null
+)
+
+object PlaylistDraftMatcher {
+    const val DEFAULT_THRESHOLD = 85f
+
+    fun match(
+        draft: PlaylistDraft,
+        candidates: List<PlaylistDraftSongCandidate>,
+        threshold: Float = DEFAULT_THRESHOLD,
+        force: Boolean = false
+    ): PlaylistDraft {
+        val validThreshold = threshold.coerceIn(0f, 100f)
+        val validCandidates = candidates.filter { it.title.isNotBlank() }
+        return draft.copy(
+            tracks = draft.tracks.map { track ->
+                if (track.status == PlaylistDraftStatus.EXCLUDED ||
+                    (!force && track.status == PlaylistDraftStatus.MATCHED && track.matchedSongId != null)
+                ) {
+                    return@map track
+                }
+                val ranked = validCandidates.map { candidate ->
+                    val artistScore = MusicTextSimilarity.artistScore(track.artist, candidate.artist)
+                    val titleScore = MusicTextSimilarity.titleScore(track.title, candidate.title)
+                    val durationScore = MusicTextSimilarity.durationScore(
+                        track.durationSeconds,
+                        candidate.durationSeconds
+                    )
+                    val score = ((artistScore * 0.50f + titleScore * 0.35f + durationScore * 0.15f) * 100f)
+                        .coerceIn(0f, 100f)
+                    candidate to score
+                }.sortedWith(
+                    compareByDescending<Pair<PlaylistDraftSongCandidate, Float>> { it.second }
+                        .thenBy { it.first.songId }
+                )
+                val best = ranked.firstOrNull()
+                val status = when {
+                    best == null -> PlaylistDraftStatus.UNMATCHED
+                    best.second >= validThreshold -> PlaylistDraftStatus.MATCHED
+                    else -> PlaylistDraftStatus.NEEDS_REVIEW
+                }
+                track.copy(
+                    status = status,
+                    score = best?.second ?: 0f,
+                    matchedSongId = best?.first?.songId,
+                    note = null
+                )
+            }
+        )
+    }
+}

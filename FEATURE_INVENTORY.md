@@ -8,6 +8,7 @@
 
 **Referencia visual/funcional de AutomaTag:** `docs/research/10-automatag-capturas.md` (10 capturas, campos, filtros, coincidencias y ayuda MediaStore). Compras, anuncios y borrado físico quedan excluidos.
 **Online, identificación y transferencia:** `docs/research/11-online-y-transferencia.md`.
+**Texto a playlist:** `docs/research/12-texto-a-playlist.md`.
 
 **Iteración de editor e IA:** se agregaron sugerencias cloud revisables, enriquecimiento de candidatas, portadas múltiples con snapshots binarios, ReplayGain/copyright por lotes y undo individual persistente. **Iteración online/identificación:** se agregaron candidatos con previews, recomendaciones online y fallback textual Deezer/iTunes cuando AcoustID falla o no tiene clave. Ambas iteraciones están pendientes de compilación y tests en CI; no se marcan como verificadas. El dispatch manual de Actions fue rechazado con HTTP 403.
 
@@ -259,6 +260,7 @@
 | N15 | Reproducción online y recomendaciones | DJ-B3 · G | 🚧 parcial | `RecommendationsActivity` puede buscar candidatos Deezer/iTunes desde la canción actual, rankearlos por artista/título/duración y reproducir previews de 30 s con `PreviewPlayer`. No es reproducción streaming completa: el playback completo y las recomendaciones con cuenta requieren un proveedor, SDK/OAuth y autorización explícitos. Cambios pendientes de build y tests. |
 | N16 | Transferencia de playlists entre servicios | Y · H | 🚧 planificador | `PlaylistTransferPlanner` compara pista origen con candidatos (`providerId`, artista, título y duración) y marca `MATCHED`, `NEEDS_REVIEW` o `UNMATCHED`. Es solo planificación/revisión: no crea playlists ni escribe en Spotify, Deezer, YouTube Music o Tidal. Falta selección de proveedor, OAuth oficial y confirmación del usuario. |
 | N17 | Asistente/DJ transversal con contexto | DJ · toda la app | 💡 diseño | Visión solicitada: asistente integrado para navegar, conocer el contexto y ejecutar acciones entre editor, identificación, baúl, estadísticas y sesiones, no solo comandos aislados. Los motores DJ existentes son la base; falta una capa transversal de contexto, permisos y acciones revisables. |
+| N18 | Importación de playlists desde texto, CSV o JSON | H · K3 | 🚧 base offline | `PlaylistDraftParser`, `PlaylistDraft` y `PlaylistDraftMatcher` normalizan texto libre, CSV con encabezado y JSON, permiten editar/eliminar/agregar filas, calcular diff y marcar coincidencias locales sin escribir. Falta UI de revisión, adaptador de biblioteca y connector oficial con OAuth para servicios externos. |
 | K1 | Ingesta PoC: enlace → staging temporal (`StagingAssetDraft`) | Y | 🚧 | `StagingAssetDraft.kt` creado con estados, SHA-256, fábrica desde archivo/URI. Queda validar cabecera con `MediaExtractor`. |
 | K2 | Ingesta PoC: análisis/limpieza/match y duplicado previo | Y · A · C | 💡 | `TitleCleaner`, `CoverArtService`, `DuplicateScanRepository` ya existen. Queda integrar en hoja de importación. |
 | K3 | Ingesta PoC: confirmar → guardar y reproducir | Y · G | 💡 | Hoja inferior con pasos saltables (N3) pendiente de UI. |
