@@ -70,6 +70,7 @@ Se avanzó en las funciones online solicitadas sin dar por terminadas las integr
 ## Iteración de contexto DJ y endurecimiento de privacidad
 
 - Se agregó `DjAssistantContextStore` en memoria con superficie, pista genérica, mood, pendientes y autorización de subida; `DjAssistantPolicy` aplica confirmación/bloqueo para baúl, escritura y identificación. Main, editor, identificación, baúl y sesiones DJ actualizan o reinician ese estado al entrar y salir.
+- `MusicService` actualiza la pista actual del contexto y Main/player actualizan la superficie al cambiar de destino; cambiar entre reproducción, estadísticas y otras pantallas conserva el contexto sin depender de la sesión DJ.
 - Se excluyeron contenido del baúl de historial, play count, cursores de más reproducidas, salud de biblioteca, Smart Mixes y candidatos de playlists. La detección usa tipo de `VaultSong` o ID sintético, no sólo el path.
 - Se bloquearon letras locales/remotas del baúl en `LyricsFragment`, `CoverLyricsFragment` y `PlayerAlbumCoverFragment`, con guards centrales en `LyricUtil` y `LyricsOrchestrator`. `RetroGlideExtension` no recibe `song.data` del baúl y los menús/ficha técnica evitan exportar metadatos o rutas.
 - Se agregaron tests para política del asistente, exclusión de baúl en el adaptador de playlists, letras y orquestador de letras. La verificación local fue: 582 XML válidos, `git diff --check`, `git diff --cached --check` y delimitadores léxicos de 25 archivos Kotlin correctos.

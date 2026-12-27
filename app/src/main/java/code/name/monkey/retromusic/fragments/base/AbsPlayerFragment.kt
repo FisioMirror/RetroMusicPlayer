@@ -68,6 +68,9 @@ import code.name.monkey.retromusic.interfaces.IPaletteColorHolder
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.RealRepository
 import code.name.monkey.retromusic.service.MusicService
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.DjSurface
+import code.name.monkey.retromusic.service.djia.updateSong
 import code.name.monkey.retromusic.util.NavigationUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.RingtoneManager
@@ -352,6 +355,12 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
     @SuppressLint("ClickableViewAccessibility")
     override fun onResume() {
         super.onResume()
+        DjAssistantContextStore.update { it.copy(surface = DjSurface.PLAYER) }
+        DjAssistantContextStore.updateSong(
+            MusicPlayerRemote.currentSong,
+            getString(R.string.vault_notification_title),
+            getString(R.string.vault_notification_text)
+        )
         val nps = PreferenceUtil.nowPlayingScreen
 
         if (nps == NowPlayingScreen.Circle || nps == NowPlayingScreen.Peek || nps == NowPlayingScreen.Tiny) {
@@ -362,6 +371,13 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
                 showLyricsIcon(this)
             }
         }
+    }
+
+    override fun onPause() {
+        if (DjAssistantContextStore.snapshot().surface == DjSurface.PLAYER) {
+            DjAssistantContextStore.update { it.copy(surface = DjSurface.HOME) }
+        }
+        super.onPause()
     }
 
     override fun onStart() {

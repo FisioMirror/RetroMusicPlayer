@@ -33,6 +33,19 @@ class DjAssistantContextTest {
     }
 
     @Test
+    fun cambioDeSuperficieConservaLaPistaActual() {
+        val track = DjTrackContext(7L, "Pública", "Artista", false)
+        DjAssistantContextStore.update {
+            it.copy(surface = DjSurface.PLAYER, currentTrack = track)
+        }
+
+        DjAssistantContextStore.update { it.copy(surface = DjSurface.STATS) }
+
+        assertEquals(DjSurface.STATS, DjAssistantContextStore.snapshot().surface)
+        assertEquals(track, DjAssistantContextStore.snapshot().currentTrack)
+    }
+
+    @Test
     fun identificacionDeAudioExigeAutorizacion() {
         val context = DjAssistantContext(audioUploadAuthorized = false)
         val request = DjActionRequest(DjAction.IDENTIFY_AUDIO)

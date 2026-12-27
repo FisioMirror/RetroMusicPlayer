@@ -111,6 +111,8 @@ import code.name.monkey.retromusic.service.VaultPlaybackOrigin
 import code.name.monkey.retromusic.service.vault.VaultPresentationPolicy
 import code.name.monkey.retromusic.service.vault.VaultSong
 import code.name.monkey.retromusic.service.vault.VaultSongMapper
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.updateSong
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.service.vault.playbackUri
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
@@ -1177,6 +1179,11 @@ class MusicService : MediaBrowserServiceCompat(),
     fun updateMediaSessionMetaData(onCompletion: () -> Unit) {
         Log.i(TAG, "onResourceReady: ")
         val song = currentSong
+        DjAssistantContextStore.updateSong(
+            song,
+            getString(R.string.vault_notification_title),
+            getString(R.string.vault_notification_text)
+        )
         if (song.id == -1L) {
             mediaSession?.setMetadata(null)
             onCompletion()

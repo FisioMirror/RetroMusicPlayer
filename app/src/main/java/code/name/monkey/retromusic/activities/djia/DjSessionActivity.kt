@@ -1861,7 +1861,6 @@ class DjSessionActivity : AppCompatActivity() {
         DjAssistantContextStore.update {
             it.copy(
                 surface = DjSurface.HOME,
-                currentTrack = null,
                 audioUploadAuthorized = false
             )
         }

@@ -66,14 +66,21 @@ class MainActivity : AbsCastActivity() {
 
     override fun onResume() {
         super.onResume()
+        val destinationId = findNavController(R.id.fragment_container).currentDestination?.id
         DjAssistantContextStore.update {
             it.copy(
-                surface = DjSurface.HOME,
-                currentTrack = null,
+                surface = djSurfaceForDestination(destinationId),
                 vaultUnlocked = false,
                 audioUploadAuthorized = false
             )
         }
+    }
+
+    private fun djSurfaceForDestination(destinationId: Int?): DjSurface = when (destinationId) {
+        R.id.stats_fragment -> DjSurface.STATS
+        R.id.lyrics_fragment, R.id.playing_queue_fragment -> DjSurface.PLAYER
+        R.id.vault_picker_fragment -> DjSurface.VAULT
+        else -> DjSurface.HOME
     }
 
     private fun setupNavigationController() {
@@ -108,6 +115,9 @@ class MainActivity : AbsCastActivity() {
             }
         }
         navController.addOnDestinationChangedListener { _, destination, _ ->
+            DjAssistantContextStore.update {
+                it.copy(surface = djSurfaceForDestination(destination.id))
+            }
             if (destination.id == navGraph.startDestinationId) {
                 currentFragment(R.id.fragment_container)?.enterTransition = null
             }
