@@ -13,6 +13,8 @@
  */
 package code.name.monkey.retromusic.fragments.stats
 
+import android.app.Activity
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -29,7 +31,6 @@ import code.name.monkey.retromusic.service.staging.StagingAssetDraft
 import code.name.monkey.retromusic.service.staging.StagingDraftState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 
 /**
@@ -45,7 +46,8 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
 
     private val assistant by inject<ImportAssistant>()
 
-    private var binding: FragmentImportAssistantBinding? = null
+    private var _binding: FragmentImportAssistantBinding? = null
+    private val binding get() = _binding!!
 
     private val drafts = mutableListOf<StagingAssetDraft>()
     private val selected = mutableSetOf<Int>()
@@ -67,15 +69,18 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        binding = FragmentImportAssistantBinding.bind(view)
+        _binding = FragmentImportAssistantBinding.bind(view)
 
         // Cargar borradores pendientes
-        val pendingDrafts = assistant.prepareUris(requireArguments().getStringArrayList("uris") ?: emptyList())
-        drafts.addAll(pendingDrafts.filter { it.state == StagingDraftState.PENDING || it.state == StagingDraftState.DUPLICATE })
+        val uriStrings = requireArguments().getStringArrayList("uris") ?: emptyList()
+        val uris = uriStrings.map { Uri.parse(it) }
+        lifecycleScope.launch {
+            val pendingDrafts = assistant.prepareUris(uris)
+            drafts.addAll(pendingDrafts.filter { it.state == StagingDraftState.PENDING || it.state == StagingDraftState.DUPLICATE })
+            refreshList()
+        }
 
-        refreshList()
-
-        binding?.btnSelectAll?.setOnClickListener {
+        binding.btnSelectAll.setOnClickListener {
             selected.clear()
             drafts.indices.forEach { i ->
                 if (drafts[i].state != StagingDraftState.DUPLICATE) {
@@ -85,14 +90,14 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
             refreshList()
         }
 
-        binding?.btnDeselectAll?.setOnClickListener {
+        binding.btnDeselectAll.setOnClickListener {
             selected.clear()
             refreshList()
         }
     }
 
     private fun refreshList() {
-        val container = binding?.draftsContainer ?: return
+        val container = binding.draftsContainer
         container.removeAllViews()
 
         for (i in drafts.indices) {
@@ -168,6 +173,11 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
     private fun discardAll() {
         drafts.forEach { it.asDiscarded() }
         dismiss()
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
     }
 
     companion object {
