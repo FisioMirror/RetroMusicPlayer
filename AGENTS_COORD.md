@@ -1,0 +1,122 @@
+# COORDINACIÓN DE AGENTES — RetroMusicPlayer + TagFlow
+
+**Fecha:** 27-dic-2026  
+**Propósito:** Tablero compartido para que múltiples agentes/subagentes trabajen en paralelo sin pisarse entre sí.  
+**Regla de oro:** Cada agente declara qué está haciendo, qué necesita y qué terminó. Antes de tocar un archivo, verificar que ningún otro agente lo esté editando.
+
+---
+
+## 1. ESTADO DE TAREAS (Fase 2 — Victorias rápidas)
+
+| ID | Tarea | Estado | Quién | Bloqueado por | Notas |
+|----|-------|--------|-------|---------------|-------|
+| T1 | StagingAssetDraft (borrador temporal) | ✅ Completo | Agente principal | — | Archivo + tests creados |
+| T5 | PanoScrobblerDetector + aviso doble scrobble | ✅ Completo | Agente principal | — | PanoScrobblerDetector.kt, ScrobbleKeyProvider, ScrobbleSettingsFragment |
+| 7 | PreferenceUtil.dismissedSongIds + TasteProfile filtra descartados | ✅ Completo | Agente principal | — | PreferenceUtil.kt, TasteProfile.kt |
+| 8 | CrossFadePlayer.crossFade() con markers + CrossFadeMarkerSource | ✅ Completo | Agente principal | — | CrossFadePlayer.kt |
+| 9 | CrossFadePlayer.ambientVolumeFactor en setVolume() | ✅ Completo | Agente principal | — | CrossFadePlayer.kt |
+| 1(extra) | ImportAssistant + tests | ✅ Completo | Agente principal | — | service/staging/ImportAssistant.kt + test |
+| 2(extra) | ImportAssistantDialogFragment + layouts + strings | ✅ Completo | Agente principal | — | fragments/stats/, res/layout/, res/values/strings.xml |
+| T2 | Hoja de importación UI completa | ⏳ Pendiente | — | CI verde | ImportAssistantDialogFragment creado; falta wiring completo |
+| T3 | Detección de duplicados previo en hoja de importación | ⏳ Pendiente | — | T2 | ImportAssistant ya detecta duplicados por SHA-256 |
+| T4 | Elección de destino (vault vs biblioteca) | ⏳ Pendiente | — | T2 | Pendiente de UI de selección de destino |
+| T10 | Validar en dispositivo (Poco X4 Pro) | ⏳ Pendiente | — | CI verde | ADB en 39689 |
+
+**Estado del CI:** Run 52157096063 (commit d7054de) — `in_progress`  
+**Último commit verde:** bed28eb (Fase 1 completa: A8, F6, F3, F4, N13, I3)
+
+---
+
+## 2. REGLAS DE COORDINACIÓN
+
+| Regla | Descripción |
+|-------|-------------|
+| **Un dueño por archivo** | Un solo agente debe editar un archivo a la vez. Si necesitas editar un archivo que otro agente está usando, coordina primero. |
+| **No sobrescribir** | Nunca hacer `git push --force` sobre la rama de otro agente sin avisar. |
+| **Commits atómicos** | Cada agente commitea sus propios cambios con mensaje descriptivo. |
+| **CI antes de fusionar** | Esperar a que el CI pase antes de declarar una tarea como "completa". |
+| **Comunicar bloqueos** | Si estás esperando algo (CI, dispositivo, otro agente), escríbelo en la columna "Bloqueado por". |
+
+---
+
+## 3. QUÉ NECESITA CADA TAREA PENDIENTE
+
+### T2 — Hoja de importación UI
+- **Necesita:** `ImportAssistantDialogFragment` ya existe (archivo creado). Faltan:
+  - Wiring completo con el botón "Importar archivos" en la UI del baúl
+  - Conexión con `VaultRepository.addToVault` para guardar realmente
+  - Progreso visual durante la importación
+- **Bloqueado por:** Nada (puede empezar inmediatamente)
+
+### T3 — Detección de duplicados previo
+- **Necesita:** `ImportAssistant` ya usa `vaultItemDao.findBySha256(sha)` para detectar duplicados. Faltan:
+  - Mostrar en la UI cuáles son duplicados (ya hay estado `DUPLICATE` en `StagingItem`)
+  - Opción para sobresaltar o saltar duplicados
+- **Bloqueado por:** T2 (UI base)
+
+### T4 — Elección de destino (vault vs biblioteca)
+- **Necesita:** Radio buttons o checkbox en `ImportAssistantDialogFragment` para elegir si guardar en el baúl privado o en la biblioteca general
+  - Si destino = biblioteca → usar `SongRepository`/`MediaStore` en lugar de `VaultRepository.addToVault`
+  - Si destino = baúl → usar `VaultRepository.addToVault` (ya existe)
+- **Bloqueado por:** T2 (UI base del diálogo)
+
+### T10 — Validar en dispositivo
+- **Necesita:** ADB en `127.0.0.1:39689` (Poco X4 Pro, Android 13)
+  - Probar A8 (restaurar original), F3 (editar metadatos), F4 (PIN/bloqueo), F6 (backup/export)
+  - Probar funciones de Fase 2 (E1 aviso doble scrobble, A2 descartes, N3 importación asistida, DJ-A1 crossfade, DJ-A4 silencios)
+- **Bloqueado por:** CI verde + dispositivo disponible
+
+---
+
+## 4. ÁREAS DEL CÓDIGO Y QUÉ TOCAR
+
+| Archivo | Para qué sirve | Quién lo toca |
+|---------|---------------|---------------|
+| `app/src/main/java/code/name/monkey/retromusic/fragments/stats/VaultPickerFragment.kt` | Baúl privado, importación SAF, menú de opciones | A8, F1, F3, F6 |
+| `app/src/main/java/code/name/monkey/retromusic/fragments/stats/VaultRepository.kt` | addToVault, restoreToOriginal, deleteItem, markOriginalRestored | A8, F3, F6, T4 (destino vault) |
+| `app/src/main/java/code/name/monkey/retromusic/service/staging/StagingAssetDraft.kt` | Borrador temporal de ingesta | T2, T3, T4 |
+| `app/src/main/java/code/name/monkey/retromusic/service/staging/ImportAssistant.kt` | Orquestador de ingesta | T2, T3, T4 |
+| `app/src/main/java/code/name/monkey/retromusic/fragments/stats/ImportAssistantDialogFragment.kt` | UI de hoja de importación | T2, T3, T4 |
+| `app/src/main/java/code/name/monkey/retromusic/repository/ScrobbleRepository.kt` | shouldScrobble (duración, baúl, opt-in) | E1, A2 |
+| `app/src/main/java/code/name/monkey/retromusic/util/PanoScrobblerDetector.kt` | Detectar Pano instalado | E1 |
+| `app/src/main/java/code/name/monkey/retromusic/util/ScrobbleKeyProvider.kt` | Preferencias de scrobbling (avoid_double_scrobble) | E1 |
+| `app/src/main/java/code/name/monkey/retromusic/service/djia/DjAdaptiveCrossfade.kt` | Crossfade adaptativo | DJ-A1 |
+| `app/src/main/java/code/name/monkey/retromusic/service/CrossFadePlayer.kt` | Reproductor con crossfade y volumen | DJ-A1, DJ-A4 |
+| `app/src/main/java/code/name/monkey/retromusic/service/djia/SilenceDetector.kt` | Detección de silencios | DJ-A4 |
+| `app/src/main/java/code/name/monkey/retromusic/service/djia/DayPartMixPlanner.kt` | Planificador por momento del día | DJ-B6 |
+| `app/src/main/java/code/name/monkey/retromusic/service/djia/DjVoiceCommands.kt` | Parser de comandos de voz | DJ-B5 |
+| `app/src/main/java/code/name/monkey/retromusic/service/djia/TrackSimilarity.kt` | Similitud offline | DJ-B2/B3 |
+| `app/src/main/java/code/name/monkey/retromusic/service/djia/RecommendationEngine.kt` | Recomendaciones offline | DJ-B3 |
+| `app/src/main/java/code/name/monkey/retromusic/service/djia/CapsuleModel.kt` / `CapsuleExportImport.kt` | Modo Cápsula DJ | DJ-D4 |
+| `app/src/main/java/code/name/monkey/retromusic/repository/DuplicateScanRepository.kt` | Dedup por huella | C4 |
+| `app/src/main/java/code/name/monkey/retromusic/service/tasks/TaskCenter.kt` | Centro de tareas | N13 |
+
+---
+
+## 5. CÓMO AGREGAR UNA NUEVA TAREA
+
+1. Agrega una fila a la tabla de "Estado de tareas" con:
+   - ID (T2, T3, T4, etc.)
+   - Nombre de la tarea
+   - Estado: `⏳ Pendiente` / `🚧 En curso` / `✅ Completo` / `⛔ Bloqueado`
+   - Quién: tu nombre o "Sin asignar"
+   - Bloqueado por: qué estás esperando
+   - Notas: qué necesitas o qué hiciste
+
+2. Si vas a trabajar en algo, cambia el estado a `🚧 En curso` y pon tu nombre.
+
+3. Cuando termines, cambia a `✅ Completo` y describe qué hiciste en "Notas".
+
+4. Si te bloqueas, cambia a `⛔ Bloqueado` y explica por qué en "Bloqueado por".
+
+---
+
+## 6. REGLA DE ORO
+
+**Nunca trabajes en el mismo archivo que otro agente esté editando.** Si necesitas tocar un archivo que otro agente está usando, espera a que termine o coordina primero. Esto evita conflictos de merge y pérdida de trabajo.
+
+---
+
+**Última actualización:** 27-dic-2026  
+**Último commit en rama:** 1aa3320 (CONTEXTO.md)  
+**CI en progreso:** run 52157096063 (commit d7054de)
