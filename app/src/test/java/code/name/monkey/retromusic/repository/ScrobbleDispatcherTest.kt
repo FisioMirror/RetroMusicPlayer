@@ -362,7 +362,7 @@ class ScrobbleDispatcherTest {
         dispatcher.ingestPendingEvents()
 
         // ingestPendingEvents no duplica el evento ya encolado.
-        assertEquals(1, queue.pendingCount.value, "El evento no debe duplicarse")
+        assertEquals("El evento no debe duplicarse", 1, queue.pendingCount.value)
         // El evento quedó marcado como procesado tras pasar por ingest.
         assertTrue(queue.isProcessed(id))
         // El watermark se avanza al finalizar ingestPendingEvents.
