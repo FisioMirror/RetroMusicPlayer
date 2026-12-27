@@ -14,13 +14,19 @@
  */
 package code.name.monkey.retromusic.repository
 
+import android.content.Context
 import android.util.LruCache
 import code.name.monkey.retromusic.network.AcoustidService
 import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.network.HttpRateLimiter
 import code.name.monkey.retromusic.network.MusicBrainzService
+import code.name.monkey.retromusic.service.djia.MusicTextSimilarity
 import code.name.monkey.retromusic.service.identify.FingerprintService
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import code.name.monkey.retromusic.util.TitleCleaner
+import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.tag.FieldKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -108,12 +114,25 @@ class IdentifyRepository(
     private val acoustid: AcoustidService,
     private val musicBrainz: MusicBrainzService,
     private val keys: IdentifyKeyProvider,
-    private val covers: CoverArtService = CoverArtService()
+    private val covers: CoverArtService = CoverArtService(),
+    private val context: Context? = null
 ) {
     private val cache = LruCache<String, IdentifyResult>(32)
     private val candidateCache = LruCache<String, IdentifyCandidatesResult>(32)
 
     suspend fun identify(file: File): IdentifyResult = withContext(Dispatchers.IO) {
+        if (isVault(file)) {
+            return@withContext IdentifyResult(ok = false, error = "Identificación no disponible para el baúl.")
+        }
+        val cacheKey = "${file.absolutePath}:${file.lastModified()}"
+        cache.get(cacheKey)?.let { return@withContext it.copy(fromCache = true) }
+        val primary = identifyAcoustid(file)
+        if (primary.ok) return@withContext primary
+        val fallback = identifyText(file)
+        if (fallback.ok) fallback else primary
+    }
+
+    private suspend fun identifyAcoustid(file: File): IdentifyResult = withContext(Dispatchers.IO) {
         val cacheKey = "${file.absolutePath}:${file.lastModified()}"
         cache.get(cacheKey)?.let { return@withContext it.copy(fromCache = true) }
 
@@ -216,6 +235,21 @@ class IdentifyRepository(
     }
 
     suspend fun identifyCandidates(file: File): IdentifyCandidatesResult = withContext(Dispatchers.IO) {
+        if (isVault(file)) {
+            return@withContext IdentifyCandidatesResult(error = "Identificación no disponible para el baúl.")
+        }
+        val cacheKey = "${file.absolutePath}:${file.lastModified()}"
+        candidateCache.get(cacheKey)?.let { return@withContext it }
+        val primary = identifyAcoustidCandidates(file)
+        if (primary.candidates.isNotEmpty()) return@withContext primary
+        val fallback = textCandidates(file)
+        if (fallback.isEmpty()) return@withContext primary
+        val result = IdentifyCandidatesResult(candidates = fallback)
+        candidateCache.put("${file.absolutePath}:${file.lastModified()}", result)
+        result
+    }
+
+    private suspend fun identifyAcoustidCandidates(file: File): IdentifyCandidatesResult = withContext(Dispatchers.IO) {
         val cacheKey = "${file.absolutePath}:${file.lastModified()}"
         candidateCache.get(cacheKey)?.let { return@withContext it }
         if (!keys.hasAppKey()) {
@@ -286,6 +320,72 @@ class IdentifyRepository(
         }
         candidateCache.put(cacheKey, result)
         result
+    }
+
+    private fun isVault(file: File): Boolean {
+        val ctx = context ?: return false
+        return try {
+            VaultCryptoStore.isVaultFile(ctx, file)
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private suspend fun identifyText(file: File): IdentifyResult {
+        val track = textCandidates(file).firstOrNull() ?: return IdentifyResult(ok = false)
+        val result = IdentifyResult(ok = true, track = track)
+        cache.put("${file.absolutePath}:${file.lastModified()}", result)
+        return result
+    }
+
+    private suspend fun textCandidates(file: File): List<IdentifiedTrack> {
+        val (localTitle, localArtist) = readLocalIdentity(file)
+        if (localTitle.isBlank()) return emptyList()
+        val candidates = try {
+            covers.searchTrackCandidates(localTitle, localArtist)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+        return candidates.map { candidate ->
+            val artistScore = MusicTextSimilarity.artistScore(localArtist, candidate.artist)
+            val titleScore = MusicTextSimilarity.titleScore(localTitle, candidate.title)
+            val durationScore = MusicTextSimilarity.durationScore(null, candidate.durationSeconds)
+            val score = ((artistScore * 0.50f + titleScore * 0.35f + durationScore * 0.15f) * 100f)
+                .coerceIn(0f, 100f)
+            IdentifiedTrack(
+                acoustId = null,
+                mbid = null,
+                title = candidate.title,
+                artist = candidate.artist,
+                album = candidate.album,
+                genre = candidate.genre,
+                year = candidate.year,
+                score = score,
+                durationSeconds = candidate.durationSeconds ?: 0,
+                coverUrl = candidate.coverUrl,
+                source = candidate.source
+            )
+        }.sortedWith(
+            compareByDescending<IdentifiedTrack> { it.score }
+                .thenBy { it.title.orEmpty() }
+                .thenBy { it.artist.orEmpty() }
+        ).distinctBy {
+            listOf(it.title, it.artist, it.album)
+        }.take(5)
+    }
+
+    private fun readLocalIdentity(file: File): Pair<String, String> {
+        val fallbackTitle = TitleCleaner.clean(file.nameWithoutExtension)
+        return try {
+            val tag = AudioFileIO.read(file).tag
+            val title = tag.getFirst(FieldKey.TITLE)?.trim().orEmpty()
+            val artist = tag.getFirst(FieldKey.ARTIST)?.trim().orEmpty()
+            (title.ifBlank { fallbackTitle }) to artist
+        } catch (_: Exception) {
+            fallbackTitle to ""
+        }
     }
 
     suspend fun enrichCandidate(track: IdentifiedTrack): IdentifiedTrack = withContext(Dispatchers.IO) {

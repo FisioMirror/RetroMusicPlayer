@@ -10,7 +10,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
@@ -46,7 +45,6 @@ import code.name.monkey.retromusic.service.tagflow.TagSnapshotCapture
 import code.name.monkey.retromusic.service.tagflow.TagSnapshotStore
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
-import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.retromusic.util.MusicUtil
 import com.google.android.material.button.MaterialButton
@@ -67,7 +65,6 @@ class TagAutomationActivity : AppCompatActivity() {
     private lateinit var binding: ActivityTagAutomationBinding
     private val identifyRepository by inject<IdentifyRepository>()
     private val songRepository by inject<SongRepository>()
-    private val identifyKeys by inject<IdentifyKeyProvider>()
     private val pendingTags by inject<PendingTagQueueRepository>()
     private val snapshotStore by inject<TagSnapshotStore>()
     private val tagBackupRepository by inject<TagBackupRepository>()
@@ -118,7 +115,6 @@ class TagAutomationActivity : AppCompatActivity() {
     }
 
     private fun startScan(mode: TagAutomationMode) {
-        if (!ensureKeysConfigured()) return
         val threshold = readThreshold() ?: return
         semiMode = mode == TagAutomationMode.SEMI_AUTOMATIC
         scanJob?.cancel()
@@ -741,37 +737,6 @@ class TagAutomationActivity : AppCompatActivity() {
             return null
         }
         return value
-    }
-
-    private fun ensureKeysConfigured(): Boolean {
-        if (identifyKeys.hasAppKey()) return true
-        showKeyDialog()
-        return false
-    }
-
-    private fun showKeyDialog() {
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = resources.getDimensionPixelSize(R.dimen.pref_title_padding)
-            setPadding(pad, pad, pad, pad)
-        }
-        val appInput = EditText(this).apply { hint = getString(R.string.tag_automation_app_key) }
-        val userInput = EditText(this).apply { hint = getString(R.string.tag_automation_user_key) }
-        appInput.setText(identifyKeys.appKey)
-        userInput.setText(identifyKeys.userKey)
-        container.addView(appInput)
-        container.addView(userInput)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.tag_automation_configure)
-            .setView(container)
-            .setNegativeButton(R.string.action_cancel, null)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                identifyKeys.appKey = appInput.text.toString()
-                identifyKeys.userKey = userInput.text.toString()
-                showToast(R.string.tag_automation_keys_saved, Toast.LENGTH_SHORT)
-            }
-            .show()
-            .colorButtons()
     }
 
     private fun candidateLabel(track: IdentifiedTrack): String {

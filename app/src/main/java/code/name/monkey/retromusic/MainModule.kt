@@ -282,7 +282,7 @@ private val dataModule = module {
     } bind RemoteStatsRepository::class
 
     single {
-        IdentifyRepository(get(), get(), get())
+        IdentifyRepository(get(), get(), get(), context = androidContext())
     }
 
     // A2 — revisión en lote de discrepancias de artista (AcoustID + MusicBrainz).

@@ -12,8 +12,7 @@ import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
-import android.widget.LinearLayout
+import android.webkit.MimeTypeMap
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -84,14 +83,11 @@ class AudioIdentifyActivity : AppCompatActivity() {
 
         binding.results.adapter = adapter
         binding.btnSelectFile.setOnClickListener {
-            if (!ensureKeysConfigured()) return@setOnClickListener
             selectAudio.launch(arrayOf("audio/*"))
         }
         binding.btnScanMissing.setOnClickListener { startMissingMetadataScan() }
         binding.btnScanArtists.setOnClickListener {
-            if (ensureKeysConfigured()) {
-                startActivity(ArtistMismatchActivity.newIntent(this))
-            }
+            startActivity(ArtistMismatchActivity.newIntent(this))
         }
         binding.btnTagAutomation.setOnClickListener {
             startActivity(Intent(this, TagAutomationActivity::class.java))
@@ -116,38 +112,6 @@ class AudioIdentifyActivity : AppCompatActivity() {
             super.onOptionsItemSelected(item)
         }
 
-    private fun ensureKeysConfigured(): Boolean {
-        if (identifyKeys.appKey.isNotBlank()) return true
-        showKeyDialog()
-        return false
-    }
-
-    private fun showKeyDialog() {
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = resources.getDimensionPixelSize(R.dimen.pref_title_padding)
-            setPadding(pad, pad, pad, pad)
-        }
-        val appInput = EditText(this).apply { hint = getString(R.string.identify_app_key) }
-        val userInput = EditText(this).apply { hint = getString(R.string.identify_user_key) }
-        appInput.setText(identifyKeys.appKey)
-        userInput.setText(identifyKeys.userKey)
-        container.addView(appInput)
-        container.addView(userInput)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.identify_configure_title)
-            .setMessage(R.string.identify_configure_note)
-            .setView(container)
-            .setNegativeButton(R.string.action_cancel, null)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                identifyKeys.appKey = appInput.text.toString()
-                identifyKeys.userKey = userInput.text.toString()
-                showToast(R.string.identify_keys_saved, Toast.LENGTH_LONG)
-            }
-            .show()
-            .colorButtons()
-    }
-
     private fun identifyUri(uri: Uri) {
         lifecycleScope.launch {
             val file = withContext(Dispatchers.IO) { copyToCache(uri) }
@@ -164,7 +128,11 @@ class AudioIdentifyActivity : AppCompatActivity() {
 
     private fun copyToCache(uri: Uri): File? {
         return try {
-            val name = "identify-${System.currentTimeMillis()}.audio"
+            val extension = contentResolver.getType(uri)
+                ?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
+                ?.takeIf(String::isNotBlank)
+            val suffix = extension?.let { ".$it" }.orEmpty().ifEmpty { ".audio" }
+            val name = "identify-${System.currentTimeMillis()}$suffix"
             val target = File(cacheDir, name)
             contentResolver.openInputStream(uri)?.use { input ->
                 target.outputStream().use { output -> input.copyTo(output) }
@@ -201,7 +169,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
                             track.album ?: "?",
                             track.genre ?: "?",
                             track.score.toInt()
-                        ),
+                        ) + " · ${track.source}",
                         artist = track.artist,
                         matched = true
                     )
@@ -212,8 +180,6 @@ class AudioIdentifyActivity : AppCompatActivity() {
     }
 
     private fun startMissingMetadataScan() {
-        if (!ensureKeysConfigured()) return
-
         adapter.submit(emptyList())
         binding.btnCancelScan.isEnabled = true
         binding.btnScanMissing.isEnabled = false
@@ -266,7 +232,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
                             track.album ?: "?",
                             track.genre ?: "?",
                             track.score.toInt()
-                        ),
+                        ) + " · ${track.source}",
                         artist = track.artist,
                         matched = true
                     )

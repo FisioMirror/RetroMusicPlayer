@@ -45,7 +45,8 @@ data class OnlineTrackCandidate(
     val durationSeconds: Int?,
     val coverUrl: String?,
     val source: String,
-    val previewUrl: String? = null
+    val previewUrl: String? = null,
+    val providerId: String? = null
 )
 
 /**
@@ -211,7 +212,8 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
                         coverUrl = track.stringOrNull("artworkUrl100")
                             ?.replace("100x100bb", "1000x1000bb"),
                         previewUrl = track.stringOrNull("previewUrl"),
-                        source = "iTunes"
+                        source = "iTunes",
+                        providerId = track.numberOrNull("trackId")?.toString()
                     )
                 }
                 .orEmpty()
@@ -247,7 +249,8 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
                         coverUrl = album?.stringOrNull("cover_xl")
                             ?: album?.stringOrNull("cover_big"),
                         previewUrl = track.stringOrNull("preview"),
-                        source = "Deezer"
+                        source = "Deezer",
+                        providerId = track.numberOrNull("id")?.toString()
                     )
                 }
                 .orEmpty()

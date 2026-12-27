@@ -5,7 +5,7 @@
 **Leyenda esfuerzo:** 🟢 bajo · 🟡 medio · 🔴 alto. **Prioridad:** P1 (núcleo TagFlow) · P2 (alto valor) · P3 (complemento).
 **Referencia de capturas AutomaTag:** `docs/research/10-automatag-capturas.md`.
 
-**Actualización de editor/IA:** las sugerencias NVIDIA son opt-in y revisables; las candidatas se enriquecen con portada/género/año, las portadas múltiples tienen snapshot binario y el lote cubre ReplayGain/copyright. Los cambios de esta iteración aún requieren build y tests de CI.
+**Actualización de editor/IA:** las sugerencias NVIDIA son opt-in y revisables; las candidatas se enriquecen con portada/género/año, las portadas múltiples tienen snapshot binario y el lote cubre ReplayGain/copyright. **Actualización online/identificación:** hay candidatos Deezer/iTunes con previews y fallback textual cuando AcoustID falla; la transferencia entre servicios es un planificador revisable, no escritura en cuentas. Estos cambios aún requieren build y tests de CI.
 
 ---
 
@@ -47,7 +47,9 @@
 | A6 | Portadas artista/fondos/logos | Fanart.tv `webservice.fanart.tv/v3/music/{mbid}` (key gratis) | Requiere MBID; opcional; TheAudioDB respaldo | 💡 · 🟡 |
 | A7 | Backup/undo de tags | Snapshot de tags antes de escribir en `BatchTagEditorActivity` | **Undo persistente implementado**: `TagSnapshotStore` (`filesDir/tag_undo.json`, JSON atómico) conserva campos, ausencias, ReplayGain y extras; se integra en backup, lote, automatización y editor individual; también incluye portadas binarias y está expuesto en Ajustes | ✅ · 🟢 |
 | A8 | SAF Android 10+ | `TagWriter.writeTagsToFilesR` (`MediaStore.createWriteRequest` en R+); `SAFUtil` existe | Escribir por SAF cuando el path no es accesible (hoy solo el editor de letras usa SAF); plan B: fork `jaudiotagger-kt` | 🚧 · 🟡 |
-| A9 | Previews de audio | Deezer `preview` 30s / iTunes `previewUrl` | Reproducir preview para confirmar el match antes de aplicar | 💡 · 🟢 |
+| A9 | Previews de audio | Deezer `preview` 30s / iTunes `previewUrl` | Reproducir preview para confirmar el match antes de aplicar; reutilizado por recomendaciones online | ✅ · 🟢 |
+| N15 | Recomendaciones online | Deezer/iTunes candidates + `OnlineRecommendationPlanner` | Semilla desde la canción actual, scoring por artista/título/duración y preview de 30 s. Full streaming y cuentas requieren proveedor oficial, SDK/OAuth y autorización | 🚧 · 🟡 |
+| N16 | Transferencia de playlists | `PlaylistTransferPlanner` + `providerId` | Comparar y revisar coincidencias antes de crear nada. No hay OAuth ni creación en Spotify/Deezer/YouTube Music/Tidal todavía | 🚧 · 🔴 |
 
 **Pipeline A (orden):** tags locales → si faltan, huella (C1) → MusicBrainz por MBID → CAA → confirmar usuario → `TagWriter.writeTagsToFiles` + `MediaScannerConnection.scanFile`.
 
@@ -73,7 +75,7 @@
 
 | ID | Función | Ruta viable | Cómo exprimirla / completarla | Estado · Esfuerzo |
 |---|---|---|---|---|
-| C1 | **Huella acústica** | **`fpcalc-android` (JitPack, `.so` arm64 precompilados, NO compila NDK)** → `FpCalc.fpCalc(["-length","16",path])` → lookup **AcoustID** (`api.acoustid.org/v2/lookup?client=APP&user=USER&fingerprint=...&meta=recordings`) → MBID | Cachear `acoustid/mbid/isrc` en Room (no repetir); estrategia "huella como último recurso" (AutomaTag); batch; credenciales AcoustID que carga el usuario en Preferencias → DJ IA (nunca hardcodeadas) | ✅ · 🔴 |
+| C1 | **Huella acústica** | **`fpcalc-android` (JitPack, `.so` arm64 precompilados, NO compila NDK)** → `FpCalc.fpCalc(["-length","16",path])` → lookup **AcoustID** (`api.acoustid.org/v2/lookup?client=APP&user=USER&fingerprint=...&meta=recordings`) → MBID | Cachear `acoustid/mbid/isrc` en Room (no repetir); estrategia "huella como último recurso" (AutomaTag); batch; credenciales AcoustID que carga el usuario en Preferencias → DJ IA (nunca hardcodeadas). Fallback textual Deezer/iTunes si AcoustID falla o no tiene clave; requiere revisión antes de escribir | ✅ · 🔴 |
 | C2 | **IA (género/mood/instrumentos)** | **MediaPipe Tasks Audio** `com.google.mediapipe:tasks-audio:1.5.0` + YAMNet `yamnet.tflite` (~4 MB, 521 clases AudioSet). Modelo **descargable** (`AudioModelDownloader` → `filesDir/models/`, SHA-256 verificado; no va en el APK) | **Implementado**: `AudioTagService` + `YamnetLabelMap` + botón «Analizar audio con IA» en el editor y descarga en Ajustes → DJ IA; minSdk 28 (degrada con aviso en <28) | ✅ · 🔴 |
 | C3 | Reconocimiento del entorno | `AudioRecord` (mic) o `AudioPlaybackCapture` (API 29+) | Botón "reconocer" que graba ~10s; permiso `RECORD_AUDIO`; opt-in | 💡 · 🔴 |
 | C4 | Dedup por huella | Chromaprint (C1) + **distancia Hamming** entre fingerprints (`FingerprintDecoder`, umbral 0.30) | **Implementado**: `DuplicateScanRepository` + `DuplicateScanActivity` (menú ⋮), cancelación cooperativa; nunca borra ni mueve (Regla 9) | ✅ · 🟡 |

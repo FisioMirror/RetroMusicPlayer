@@ -490,6 +490,10 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 startIdentification()
                 true
             }
+            R.id.action_identify_keys -> {
+                showKeyDialog()
+                true
+            }
             R.id.action_metadata -> {
                 startMetadataSearch()
                 true
@@ -515,10 +519,6 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
     }
 
     private fun startIdentification() {
-        if (!identifyKeys.hasAppKey()) {
-            showKeyDialog()
-            return
-        }
         val path = currentSongPath()
         if (path == null) {
             showToast(R.string.identify_no_match, Toast.LENGTH_SHORT)

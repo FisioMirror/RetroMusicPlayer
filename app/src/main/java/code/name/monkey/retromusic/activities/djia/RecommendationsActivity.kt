@@ -27,16 +27,23 @@ import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.network.CoverArtService
+import code.name.monkey.retromusic.network.OnlineTrackCandidate
 import code.name.monkey.retromusic.repository.PendingTagItem
 import code.name.monkey.retromusic.repository.PendingTagQueueRepository
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.StatsRepository
+import code.name.monkey.retromusic.service.djia.OnlineRecommendation
+import code.name.monkey.retromusic.service.djia.OnlineRecommendationPlanner
 import code.name.monkey.retromusic.service.djia.RecommendationEngine
 import code.name.monkey.retromusic.service.djia.RecommendationEngine.RecCandidate
 import code.name.monkey.retromusic.service.djia.RecommendationEngine.RecOptions
 import code.name.monkey.retromusic.service.djia.TasteProfile
 import code.name.monkey.retromusic.service.djia.TrackSimilarity
+import code.name.monkey.retromusic.service.tagflow.PreviewPlayer
+import code.name.monkey.retromusic.service.tagflow.normalizePreviewUrl
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,7 +54,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 /**
- * DJ-B3 — Pantalla de recomendaciones dedicadas (offline, sin red).
+ * DJ-B3 — Recomendaciones locales y candidatos online con previews de 30 segundos.
  *
  * Muestra canciones parecidas a la que suena (o al gusto del usuario) con puntuación y
  * motivo. **No reproduce nada automáticamente:** el usuario elige qué tocar con el botón
@@ -60,7 +67,9 @@ class RecommendationsActivity : AppCompatActivity() {
     private val audioFeaturesDao by inject<DjAudioFeaturesDao>()
     private val statsRepository by inject<StatsRepository>()
     private val pendingTags by inject<PendingTagQueueRepository>()
+    private val coverArtService by inject<CoverArtService>()
     private val adapter = RecommendationsAdapter()
+    private val onlineAdapter = OnlineRecommendationsAdapter()
     private var editingSong: Song? = null
     private val tagEditorLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -90,7 +99,9 @@ class RecommendationsActivity : AppCompatActivity() {
             MusicPlayerRemote.openQueue(listOf(song), 0, true)
         }
         adapter.onEdit = ::openTagEditor
+        onlineAdapter.onPlay = ::playOnlinePreview
 
+        binding.btnOnline.setOnClickListener { loadOnlineRecommendations() }
         binding.btnPlayAll.setOnClickListener {
             val songs = adapter.recommendedSongs()
             if (songs.isEmpty()) return@setOnClickListener
@@ -123,6 +134,8 @@ class RecommendationsActivity : AppCompatActivity() {
     }
 
     private fun load() {
+        binding.btnOnline.isEnabled = true
+        binding.recycler.adapter = adapter
         binding.progress.visibility = View.VISIBLE
         binding.btnPlayAll.visibility = View.GONE
         binding.recycler.visibility = View.GONE
@@ -233,6 +246,86 @@ class RecommendationsActivity : AppCompatActivity() {
         }
     }
 
+    private fun loadOnlineRecommendations() {
+        if (!binding.btnOnline.isEnabled) return
+        val seed = MusicPlayerRemote.currentSong
+        if (seed.id <= 0L || seed.title.isBlank()) {
+            Toast.makeText(this, R.string.dj_rec_online_seed, Toast.LENGTH_LONG).show()
+            return
+        }
+        binding.recycler.adapter = onlineAdapter
+        binding.progress.visibility = View.VISIBLE
+        binding.btnPlayAll.visibility = View.GONE
+        binding.recycler.visibility = View.GONE
+        binding.empty.visibility = View.GONE
+        binding.btnOnline.isEnabled = false
+        lifecycleScope.launch {
+            try {
+                val candidates = withContext(Dispatchers.IO) {
+                    coverArtService.searchTrackCandidates(seed.title, seed.artistName)
+                }
+                val ranked = OnlineRecommendationPlanner.rank(
+                    seedTitle = seed.title,
+                    seedArtist = seed.artistName,
+                    seedDurationSeconds = (seed.duration / 1000L).toInt().takeIf { it > 0 },
+                    candidates = candidates
+                ).filter { normalizePreviewUrl(it.candidate.previewUrl) != null }
+                withContext(Dispatchers.Main) {
+                    binding.progress.visibility = View.GONE
+                    binding.btnOnline.isEnabled = true
+                    if (ranked.isEmpty()) {
+                        binding.recycler.visibility = View.GONE
+                        binding.empty.visibility = View.VISIBLE
+                        binding.emptyText.text = getString(R.string.dj_rec_online_empty)
+                        onlineAdapter.submit(emptyList())
+                    } else {
+                        binding.empty.visibility = View.GONE
+                        binding.recycler.visibility = View.VISIBLE
+                        onlineAdapter.submit(ranked)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    binding.progress.visibility = View.GONE
+                    binding.btnOnline.isEnabled = true
+                    binding.recycler.visibility = View.GONE
+                    binding.empty.visibility = View.VISIBLE
+                    binding.emptyText.text = getString(R.string.dj_rec_error)
+                    Toast.makeText(this@RecommendationsActivity, R.string.dj_rec_error, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun playOnlinePreview(candidate: OnlineTrackCandidate) {
+        val url = normalizePreviewUrl(candidate.previewUrl)
+        if (url == null) {
+            Toast.makeText(this, R.string.dj_rec_preview_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        PreviewPlayer.play(
+            this,
+            url,
+            onStarted = {
+                Toast.makeText(this, R.string.dj_rec_preview_playing, Toast.LENGTH_SHORT).show()
+            },
+            onError = { error ->
+                Toast.makeText(
+                    this,
+                    getString(R.string.dj_rec_preview_error, error ?: "?"),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        )
+    }
+
+    override fun onDestroy() {
+        PreviewPlayer.stop()
+        super.onDestroy()
+    }
+
     /** Mapeo idéntico al de `DjSessionActivity.playSimilarToCurrent`: Song + features → Profile. */
     private fun profileOf(entity: DjAudioFeaturesEntity, song: Song?): TrackSimilarity.Profile {
         val year = song?.year?.takeIf { it > 0 } ?: -1
@@ -257,6 +350,54 @@ class RecommendationsActivity : AppCompatActivity() {
             artistId = song.artistId,
             albumId = song.albumId
         )
+
+    private class OnlineRecommendationsAdapter :
+        RecyclerView.Adapter<OnlineRecommendationsAdapter.ViewHolder>() {
+
+        private val items = mutableListOf<OnlineRecommendation>()
+        var onPlay: ((OnlineTrackCandidate) -> Unit)? = null
+
+        fun submit(newItems: List<OnlineRecommendation>) {
+            items.clear()
+            items.addAll(newItems)
+            notifyDataSetChanged()
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
+            ViewHolder(
+                android.view.LayoutInflater.from(parent.context).inflate(
+                    R.layout.item_recommendation,
+                    parent,
+                    false
+                )
+            )
+
+        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            val recommendation = items[position]
+            val candidate = recommendation.candidate
+            val context = holder.itemView.context
+            holder.title.text = candidate.title
+            holder.artist.text = candidate.artist
+            holder.detail.text = context.getString(
+                R.string.dj_rec_score_reason,
+                (recommendation.score * 100).roundToInt(),
+                recommendation.reason
+            ) + " · " + candidate.source
+            holder.btnPlay.setText(R.string.dj_rec_preview)
+            holder.btnPlay.setOnClickListener { onPlay?.invoke(candidate) }
+            holder.btnEdit.visibility = View.GONE
+        }
+
+        class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val title: TextView = view.findViewById(R.id.title)
+            val artist: TextView = view.findViewById(R.id.artist)
+            val detail: TextView = view.findViewById(R.id.detail)
+            val btnPlay: MaterialButton = view.findViewById(R.id.btnPlay)
+            val btnEdit: MaterialButton = view.findViewById(R.id.btnEdit)
+        }
+    }
 
     companion object {
         fun newIntent(context: Context): Intent =
