@@ -101,6 +101,21 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- A8: aviso cuando Android revocó el permiso SAF de la última carpeta elegida. -->
+        <TextView
+            android:id="@+id/tv_vault_saf_notice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="?attr/colorSecondaryContainer"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="12dp"
+            android:text="@string/vault_saf_permission_lost"
+            android:textAppearance="?attr/textAppearanceBody2"
+            android:textColor="?attr/colorOnSecondaryContainer"
+            android:visibility="gone" />
+
         <!-- F3: reproducción privada de lo que ya está guardado. -->
         <LinearLayout
             android:layout_width="match_parent"

@@ -45,6 +45,7 @@ import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.service.vault.VaultLockManager
 import code.name.monkey.retromusic.service.vault.VaultPinHasher
+import code.name.monkey.retromusic.service.vault.VaultSafAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -71,6 +72,9 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
     private var unlocked = false
     private var biometricPrompt: BiometricPrompt? = null
 
+    /** Ítem pendiente de restaurar al original cuando el usuario vuelve a conceder permiso SAF. */
+    private var pendingRestoreItemId: Long? = null
+
     /** Lista de lo ya guardado en el baúl (F3). */
     private val vaultAdapter = VaultItemAdapter(
         onPlay = { item -> MusicPlayerRemote.playFromVault(item.id) },
@@ -81,26 +85,50 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
     private val pickFolder = registerForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
-        uri?.let { onFolderSelected(it) }
+        if (uri == null) {
+            pendingRestoreItemId = null
+            Log.i(TAG, "Folder picker cancelled by user")
+            showToast(getString(R.string.vault_picker_cancelled))
+        } else {
+            onTreePicked(uri)
+        }
     }
 
     /** Archivos sueltos: ACTION_OPEN_DOCUMENT con multi-selección. */
     private val pickFiles = registerForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
-        if (uris.isNotEmpty()) addFiles(uris.toList())
+        if (uris.isEmpty()) {
+            Log.i(TAG, "File picker cancelled by user")
+            showToast(getString(R.string.vault_picker_cancelled))
+        } else {
+            context?.let { ctx ->
+                uris.forEach { VaultSafAccess.requestPersistableAccess(ctx, it) }
+            }
+            addFiles(uris.toList())
+        }
     }
 
     private val createBackup = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
-        uri?.let { requestBackupPassword(it, exporting = true) }
+        if (uri == null) {
+            Log.i(TAG, "Backup export location picker cancelled by user")
+            showToast(getString(R.string.vault_picker_cancelled))
+        } else {
+            requestBackupPassword(uri, exporting = true)
+        }
     }
 
     private val pickBackup = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let { requestBackupPassword(it, exporting = false) }
+        if (uri == null) {
+            Log.i(TAG, "Backup file picker cancelled by user")
+            showToast(getString(R.string.vault_picker_cancelled))
+        } else {
+            requestBackupPassword(uri, exporting = false)
+        }
     }
 
     override fun onCreateView(
@@ -150,6 +178,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
         // N12: sin capturas ni miniatura en Recientes mientras el baúl está abierto.
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         applyLockState()
+        updateSafNotice()
     }
 
     override fun onStop() {
@@ -342,21 +371,127 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
     // ── F3: metadatos genéricos del baúl ────────────────────────────────────
 
     private fun showItemOptions(item: VaultItemEntity) {
-        val options = arrayOf(
+        val labels = arrayOf(
             getString(R.string.vault_item_play),
             getString(R.string.vault_item_edit),
+            getString(R.string.vault_item_restore),
             getString(R.string.vault_item_delete)
         )
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.vault_item_options_title)
-            .setItems(options) { _, which ->
+            .setItems(labels) { _, which ->
                 when (which) {
                     0 -> MusicPlayerRemote.playFromVault(item.id)
                     1 -> showEditMetadataDialog(item)
-                    2 -> confirmDelete(item)
+                    2 -> confirmRestoreToOriginal(item)
+                    3 -> confirmDelete(item)
                 }
             }
             .show()
+    }
+
+    private fun confirmRestoreToOriginal(item: VaultItemEntity) {
+        val uri = item.uri?.takeIf { it.isNotBlank() }?.let {
+            runCatching { Uri.parse(it) }.getOrNull()
+        }
+        if (uri == null || !isSafDocument(uri)) {
+            // Ítems restaurados desde un respaldo o sin URI SAF: explicar por qué no se puede.
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.vault_restore_no_original_title)
+                .setMessage(R.string.vault_restore_no_original)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+                .colorButtons()
+            return
+        }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.vault_restore_confirm_title)
+            .setMessage(R.string.vault_restore_confirm_message)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ -> startRestoreToOriginal(item) }
+            .show()
+            .colorButtons()
+    }
+
+    private fun isSafDocument(uri: Uri): Boolean = try {
+        DocumentsContract.isDocumentUri(requireContext(), uri)
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * A8 — escribe una copia descifrada en el documento SAF original. Si Android revocó el
+     * permiso persistido, pide volver a elegir la carpeta que lo contiene y reintenta.
+     */
+    private fun startRestoreToOriginal(item: VaultItemEntity) {
+        val ctx = context ?: return
+        val uri = item.uri?.let { runCatching { Uri.parse(it) }.getOrNull() }
+        if (uri == null) {
+            MaterialAlertDialogBuilder(ctx)
+                .setTitle(R.string.vault_restore_no_original_title)
+                .setMessage(R.string.vault_restore_no_original)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+                .colorButtons()
+            return
+        }
+        val access = VaultSafAccess.persistedAccess(ctx, uri)
+        if (!access.read || !access.write) {
+            MaterialAlertDialogBuilder(ctx)
+                .setTitle(R.string.vault_saf_permission_dialog_title)
+                .setMessage(R.string.vault_saf_permission_needed)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.vault_pick_folder) { _, _ ->
+                    pendingRestoreItemId = item.id
+                    pickFolder.launch(null)
+                }
+                .show()
+                .colorButtons()
+            return
+        }
+        lifecycleScope.launch {
+            val ok = try {
+                withContext(Dispatchers.IO) { vaultRepository.restoreToOriginal(item) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(
+                    TAG,
+                    "Could not restore a vault copy to its original URI: ${e.javaClass.simpleName}",
+                    e
+                )
+                false
+            }
+            if (!isAdded) return@launch
+            if (ok) {
+                try {
+                    withContext(Dispatchers.IO) { vaultRepository.markOriginalRestored(item.id) }
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    Log.e(TAG, "Could not clear originalDeleted: ${e.javaClass.simpleName}", e)
+                }
+                showToast(getString(R.string.vault_restore_done))
+                reloadVault()
+            } else {
+                showToast(getString(R.string.vault_restore_failed))
+            }
+        }
+    }
+
+    /** Aviso visible cuando se perdió el permiso persistido del último árbol SAF elegido. */
+    private fun updateSafNotice() {
+        val b = _binding ?: return
+        val ctx = context ?: return
+        val lost = VaultSafAccess.hasLostSavedTreePermission(ctx)
+        b.tvVaultSafNotice.visibility = if (lost) View.VISIBLE else View.GONE
+        if (lost) {
+            b.tvVaultSafNotice.text = getString(R.string.vault_saf_permission_lost)
+            b.tvVaultSafNotice.setOnClickListener {
+                pendingRestoreItemId = null
+                pickFolder.launch(null)
+            }
+        } else {
+            b.tvVaultSafNotice.setOnClickListener(null)
+        }
     }
 
     private fun showEditMetadataDialog(item: VaultItemEntity) {
@@ -476,11 +611,67 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
         }
     }
 
+    /** Recibe el árbol recién elegido: primero persiste permisos y, si había un restore pendiente, lo reintenta. */
+    private fun onTreePicked(treeUri: Uri) {
+        val ctx = context ?: return
+        val access = VaultSafAccess.requestPersistableAccess(ctx, treeUri)
+        if (access.read) {
+            VaultSafAccess.saveTreeUri(ctx, treeUri)
+        } else {
+            // Sin permiso persistible no tiene sentido avisar luego de "permiso perdido".
+            VaultSafAccess.clearTreeUri(ctx)
+            Log.w(TAG, "SAF provider did not grant a persistable read permission for the chosen tree")
+        }
+        updateSafNotice()
+        val pendingId = pendingRestoreItemId
+        pendingRestoreItemId = null
+        if (pendingId != null) {
+            lifecycleScope.launch {
+                val item = try {
+                    withContext(Dispatchers.IO) { vaultRepository.findById(pendingId) }
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    null
+                }
+                if (!isAdded) return@launch
+                if (item == null) {
+                    showToast(getString(R.string.vault_restore_failed))
+                } else {
+                    startRestoreToOriginal(item)
+                }
+            }
+        } else {
+            onFolderSelected(treeUri)
+        }
+    }
+
     private fun onFolderSelected(treeUri: Uri) {
         lifecycleScope.launch {
-            val uris = withContext(Dispatchers.IO) { collectAudioUris(treeUri) }
-            val (added, failed) = addUris(uris)
-            showToast(getString(R.string.vault_import_result, added, failed))
+            val scan = try {
+                withContext(Dispatchers.IO) { collectAudioUris(treeUri) }
+            } catch (e: SecurityException) {
+                Log.e(TAG, "SAF tree permission was revoked while reading the folder", e)
+                if (!isAdded) return@launch
+                showToast(getString(R.string.vault_saf_folder_read_error))
+                updateSafNotice()
+                return@launch
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(TAG, "Could not read the selected SAF folder: ${e.javaClass.simpleName}", e)
+                if (!isAdded) return@launch
+                showToast(getString(R.string.vault_saf_folder_read_error))
+                updateSafNotice()
+                return@launch
+            }
+            val (added, failed) = addUris(scan.uris)
+            if (!isAdded) return@launch
+            val base = getString(R.string.vault_import_result, added, failed)
+            val message = if (scan.truncated) {
+                "$base ${getString(R.string.vault_saf_depth_truncated)}"
+            } else {
+                base
+            }
+            showToast(message)
             reloadVault()
         }
     }
@@ -615,66 +806,58 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
 
     /**
      * Recorre el árbol SAF y devuelve los Uris de los archivos de audio encontrados.
-     * Usa [DocumentsContract] (no depende de androidx.documentfile).
+     * Usa [DocumentsContract] (no depende de androidx.documentfile) y registra si quedaron
+     * carpetas sin recorrer por el tope de profundidad [MAX_TREE_DEPTH].
      */
-    private fun collectAudioUris(treeUri: Uri): List<Uri> {
+    private fun collectAudioUris(treeUri: Uri): TreeScan {
         val resolver = requireContext().contentResolver
-        try {
-            resolver.takePersistableUriPermission(
-                treeUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        } catch (e: SecurityException) {
-            // El proveedor no permite permisos persistibles; el acceso dura esta ejecución.
-        }
-
         val out = mutableListOf<Uri>()
-        val childrenUri =
-            DocumentsContract.buildChildDocumentsUriUsingTree(
-                treeUri,
-                DocumentsContract.getTreeDocumentId(treeUri)
-            ) ?: return out
-
         val projection = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_MIME_TYPE,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME
         )
+        val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+        val pending = ArrayDeque<Pair<String, Int>>() // docId to depth
+        val seenDirs = mutableSetOf(rootId)
+        pending.add(rootId to 0)
+        var truncated = false
 
-        val pending = ArrayDeque<Pair<String, String?>>() // docId to mimeType
-        resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
-            while (cursor.moveToNext()) {
-                val docId = cursor.getString(0)
-                val mime = cursor.getString(1)
-                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                    pending.add(docId to mime)
-                } else if (isAudioDoc(mime, cursor.getString(2))) {
-                    out.add(DocumentsContract.buildDocumentUriUsingTree(treeUri, docId))
-                }
+        while (pending.isNotEmpty()) {
+            val (docId, depth) = pending.removeFirst()
+            val childrenUri =
+                DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId) ?: continue
+            val cursor = try {
+                resolver.query(childrenUri, projection, null, null, null)
+            } catch (e: SecurityException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not list a SAF folder: ${e.javaClass.simpleName}")
+                null
             }
-        }
-
-        // Niveles anidados (profundidad acotada para no recorrer árboles gigantes).
-        var depth = 0
-        while (pending.isNotEmpty() && depth < 8) {
-            depth++
-            val docId = pending.removeFirst().first
-            val nestedUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
-                ?: continue
-            resolver.query(nestedUri, projection, null, null, null)?.use { cursor ->
-                while (cursor.moveToNext()) {
-                    val childId = cursor.getString(0)
-                    val mime = cursor.getString(1)
+            cursor?.use { c ->
+                while (c.moveToNext()) {
+                    val childId = c.getString(0)
+                    val mime = c.getString(1)
                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        pending.add(childId to mime)
-                    } else if (isAudioDoc(mime, cursor.getString(2))) {
+                        if (seenDirs.add(childId)) {
+                            val childDepth = depth + 1
+                            if (childDepth > MAX_TREE_DEPTH) {
+                                truncated = true
+                            } else {
+                                pending.add(childId to childDepth)
+                            }
+                        }
+                    } else if (isAudioDoc(mime, c.getString(2))) {
                         out.add(DocumentsContract.buildDocumentUriUsingTree(treeUri, childId))
                     }
                 }
             }
         }
-        return out
+        return TreeScan(out, truncated)
     }
+
+    private data class TreeScan(val uris: List<Uri>, val truncated: Boolean)
 
     private fun isAudioDoc(mime: String?, name: String?): Boolean {
         if (mime != null && mime.startsWith("audio/")) return true
@@ -693,6 +876,9 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
 
     companion object {
         private const val TAG = "VaultPickerFragment"
+
+        /** Tope de recursión del árbol SAF (antes 8; carpetas de música pueden anidar más). */
+        private const val MAX_TREE_DEPTH = 32
 
         fun newInstance() = VaultPickerFragment()
     }

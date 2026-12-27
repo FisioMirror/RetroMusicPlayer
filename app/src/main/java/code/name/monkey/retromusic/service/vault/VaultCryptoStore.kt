@@ -39,7 +39,7 @@ import javax.crypto.spec.GCMParameterSpec
  * The encrypted format is MAGIC || 12-byte IV || AES-GCM ciphertext and tag. Playback uses a
  * private cache file because both supported player engines require seekable, plaintext input.
  */
-object VaultCryptoStore {
+object VaultCryptoStore : VaultCipher {
 
     private val magic = byteArrayOf(0x52, 0x4D, 0x56, 0x4C, 0x54, 0x30, 0x30, 0x31)
     private const val IV_SIZE = 12
@@ -78,7 +78,7 @@ object VaultCryptoStore {
      * Encrypts pre-existing plaintext files once. A failed migration is not marked complete,
      * so it can be retried without modifying files that were already migrated.
      */
-    fun migrateLegacyFiles(context: Context) {
+    override fun migrateLegacyFiles(context: Context) {
         val appContext = context.applicationContext
         val preferences = appContext.getSharedPreferences(MIGRATION_PREFS, Context.MODE_PRIVATE)
         if (preferences.getBoolean(MIGRATION_COMPLETE, false)) return
@@ -102,7 +102,7 @@ object VaultCryptoStore {
      * Produces a seekable plaintext copy in the app-private playback cache.
      * The caller owns the returned file and must delete it when playback releases it.
      */
-    fun createPlaybackCopy(context: Context, encryptedFile: File): File {
+    override fun createPlaybackCopy(context: Context, encryptedFile: File): File {
         ensureEncrypted(context, encryptedFile)
         val directory = File(context.applicationContext.cacheDir, "vault-playback")
         if (!directory.exists() && !directory.mkdirs()) {
@@ -153,7 +153,7 @@ object VaultCryptoStore {
     }
 
     /** Copies authenticated plaintext to [output] and returns its size and SHA-256 digest. */
-    fun copyDecrypted(
+    override fun copyDecrypted(
         context: Context,
         encryptedFile: File,
         output: OutputStream,
@@ -180,7 +180,7 @@ object VaultCryptoStore {
      * Copies [input] into an encrypted file while hashing the original plaintext.
      * The destination is created or replaced only after the encrypted output is complete.
      */
-    fun encrypt(
+    override fun encrypt(
         input: InputStream,
         destination: File,
         context: Context

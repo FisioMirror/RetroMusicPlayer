@@ -20,6 +20,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import code.name.monkey.retromusic.db.VaultItemDao
 import code.name.monkey.retromusic.db.VaultItemEntity
+import code.name.monkey.retromusic.service.vault.VaultCipher
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import java.io.File
 import java.io.FileInputStream
@@ -40,7 +41,8 @@ import kotlinx.coroutines.withContext
  */
 class VaultRepository(
     private val context: Context,
-    private val vaultItemDao: VaultItemDao
+    private val vaultItemDao: VaultItemDao,
+    private val crypto: VaultCipher = VaultCryptoStore
 ) {
 
     /** Carpeta privada del baúl (solo accesible por esta app). */
@@ -55,7 +57,7 @@ class VaultRepository(
     // ── consultas ────────────────────────────────────────────────────────────
 
     suspend fun listAll(): List<VaultItemEntity> {
-        withContext(Dispatchers.IO) { VaultCryptoStore.migrateLegacyFiles(context) }
+        withContext(Dispatchers.IO) { crypto.migrateLegacyFiles(context) }
         return vaultItemDao.listAll()
     }
 
@@ -108,6 +110,11 @@ class VaultRepository(
         return item
     }
 
+    /** Marca que el original volvió a existir tras [restoreToOriginal]. */
+    suspend fun markOriginalRestored(id: Long) = withContext(Dispatchers.IO) {
+        vaultItemDao.setOriginalDeleted(id, false)
+    }
+
     // ── copiar/mover al baúl ─────────────────────────────────────────────────
 
     /**
@@ -121,7 +128,7 @@ class VaultRepository(
      */
     suspend fun addToVault(uri: Uri, deleteOriginal: Boolean = false): VaultItemEntity? =
         withContext(Dispatchers.IO) {
-            VaultCryptoStore.migrateLegacyFiles(context)
+            crypto.migrateLegacyFiles(context)
             val sourceStream = context.contentResolver.openInputStream(uri) ?: return@withContext null
             val destFile = File(vaultDir, uniqueFileName())
             var persisted = false
@@ -130,13 +137,13 @@ class VaultRepository(
                 val sourceSize = getSize(uri)
                 val duration = getDuration(uri)
                 val mime = context.contentResolver.getType(uri) ?: "audio/*"
-                val copied = VaultCryptoStore.encrypt(sourceStream, destFile, context)
+                val copied = crypto.encrypt(sourceStream, destFile, context)
                 if (copied.bytes != sourceSize && sourceSize >= 0L) {
                     return@withContext null
                 }
 
                 val verificationDigest = MessageDigest.getInstance("SHA-256")
-                val verified = VaultCryptoStore.copyDecrypted(
+                val verified = crypto.copyDecrypted(
                     context,
                     destFile,
                     DISCARD_OUTPUT,
@@ -198,10 +205,15 @@ class VaultRepository(
     /** Restores decrypted audio to the original SAF document without reading from that URI. */
     suspend fun restoreToOriginal(item: VaultItemEntity): Boolean = withContext(Dispatchers.IO) {
         val originalUri = item.uri?.let(Uri::parse) ?: return@withContext false
-        val playbackCopy = VaultCryptoStore.createPlaybackCopy(context, File(item.blobPath))
+        val playbackCopy = crypto.createPlaybackCopy(context, File(item.blobPath))
         try {
-            val output = context.contentResolver.openOutputStream(originalUri, "wt")
-                ?: return@withContext false
+            val output = try {
+                context.contentResolver.openOutputStream(originalUri, "wt")
+            } catch (_: SecurityException) {
+                null
+            } catch (_: IOException) {
+                null
+            } ?: return@withContext false
             FileInputStream(playbackCopy).use { input ->
                 output.use { input.copyTo(it) }
             }
@@ -261,7 +273,7 @@ class VaultRepository(
 
     private fun verifyAndDeleteOriginal(item: VaultItemEntity, uri: Uri): Boolean {
         val digest = MessageDigest.getInstance("SHA-256")
-        val verified = VaultCryptoStore.copyDecrypted(
+        val verified = crypto.copyDecrypted(
             context,
             File(item.blobPath),
             DISCARD_OUTPUT,

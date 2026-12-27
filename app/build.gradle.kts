@@ -107,6 +107,12 @@ android {
         abortOnError = true
         warning.addAll(listOf("ImpliedQuantity", "Instantiatable", "MissingQuantity", "MissingTranslation", "StringFormatInvalid"))
     }
+    testOptions {
+        unitTests {
+            // I3: Robolectric necesita recursos/manifest del merge para Context, SharedPreferences y Room.
+            isIncludeAndroidResources = true
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
@@ -127,6 +133,8 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    // I3: tests JVM con Android realista (Context, SharedPreferences, Room en memoria, SAF/migraciones).
+    testImplementation("org.robolectric:robolectric:4.16.1")
     implementation(project(":appthemehelper"))
     implementation(libs.gridLayout)
 

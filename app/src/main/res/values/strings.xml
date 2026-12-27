@@ -929,6 +929,20 @@
     <string name="vault_backup_export_failed">No se pudo crear el respaldo cifrado.</string>
     <string name="vault_backup_import_failed">No se pudo restaurar: contraseña incorrecta o respaldo dañado.</string>
     <string name="vault_backup_dialog_error">Error: %1$s</string>
+    <!-- A8: permisos SAF persistibles, restauración al original y avisos del picker -->
+    <string name="vault_picker_cancelled">No elegiste nada; la operación se canceló.</string>
+    <string name="vault_item_restore">Restaurar original</string>
+    <string name="vault_restore_confirm_title">Restaurar archivo original</string>
+    <string name="vault_restore_confirm_message">Se escribirá una copia descifrada en la ubicación original. La copia cifrada del baúl se conserva.</string>
+    <string name="vault_restore_no_original_title">Sin archivo original</string>
+    <string name="vault_restore_no_original">Este ítem no tiene un archivo original asociado (por ejemplo, porque se restauró desde un respaldo cifrado).</string>
+    <string name="vault_restore_done">Archivo original restaurado.</string>
+    <string name="vault_restore_failed">No se pudo restaurar el archivo original.</string>
+    <string name="vault_saf_permission_lost">Android quitó el permiso de la última carpeta elegida. Tocá acá para volver a dárselo.</string>
+    <string name="vault_saf_permission_dialog_title">Permiso de carpeta</string>
+    <string name="vault_saf_permission_needed">Para escribir en el archivo original hace falta permiso de escritura sobre su carpeta. Volvé a elegir la carpeta que lo contiene.</string>
+    <string name="vault_saf_folder_read_error">No se pudo leer la carpeta: se perdió el permiso de acceso. Volvé a elegirla.</string>
+    <string name="vault_saf_depth_truncated">Algunas carpetas muy anidadas quedaron sin recorrer.</string>
 
     <!-- C2 — botón que dispara el análisis de audio (YAMNet) -->
     <string name="action_audio_analyze">Analizar audio con IA</string>

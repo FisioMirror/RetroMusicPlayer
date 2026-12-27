@@ -43,7 +43,12 @@ class ScrobbleRepository {
      */
     suspend fun shouldScrobble(event: PlayEventEntity, optInVault: Boolean): Boolean {
         if (event.inVault && !optInVault) return false
-        if (event.msPlayed < 30_000L && event.msPlayed < event.durationMs * 0.5) return false
+        val playedEnoughOfTrack = if (event.durationMs > 0L) {
+            event.msPlayed < event.durationMs * 0.5
+        } else {
+            true // duración desconocida: exigir el mínimo de 30 s
+        }
+        if (event.msPlayed < 30_000L && playedEnoughOfTrack) return false
         return true
     }
 
