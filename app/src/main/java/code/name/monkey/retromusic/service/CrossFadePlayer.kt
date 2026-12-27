@@ -19,6 +19,7 @@ import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.playbackUri
 import code.name.monkey.retromusic.service.djia.DjAdaptiveCrossfade
 import code.name.monkey.retromusic.service.djia.DjIaEngine
+import code.name.monkey.retromusic.service.djia.SilenceDetector
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackPitch
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackSpeed
@@ -263,15 +264,19 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
         }
     }
 
-    private fun crossFade(fadeInMp: MediaPlayer, fadeOutMp: MediaPlayer) {
+    private fun crossFade(fadeInMp: MediaPlayer, fadeOutMp: MediaPlayer, markers: SilenceDetector.Markers? = null) {
         isCrossFading = true
         // Opt-in DJ-A1: crossfade adaptativo según marcadores de silencio.
         // Si no está habilitado o el crossfade base está apagado (duration == 0),
         // se usa el comportamiento por defecto de createFadeAnimator.
         var fadeDurationMs: Long? = null
         if (PreferenceUtil.djA1AdaptiveCrossfade && PreferenceUtil.isCrossfadeEnabled) {
+            // Usar los marcadores pasados explícitamente, o los marcadores pendientes
+            // establecidos vía CrossFadeMarkerSource, o null si no hay datos.
+            val effectiveMarkers = markers ?: CrossFadeMarkerSource.markers
+            CrossFadeMarkerSource.markers = null // consumir y limpiar
             val plan = DjAdaptiveCrossfade.plan(
-                markers = null, // CrossFadePlayer no tiene acceso a los marcadores de audio del next track
+                markers = effectiveMarkers,
                 enabled = true,
                 defaultFadeMs = PreferenceUtil.crossFadeDuration * 1000L
             )
@@ -477,5 +482,24 @@ fun MediaPlayer.setPlaybackSpeedPitch(speed: Float, pitch: Float) {
     playbackParams = PlaybackParams().setSpeed(speed).setPitch(pitch)
     if (!wasPlaying) {
         pause()
+    }
+}
+
+/**
+ * E1/DJ-A1 — Fuente de marcadores de silencio para el crossfade adaptativo.
+ *
+ * Permite establecer los marcadores de silencio del próximo track desde fuera de
+ * [CrossFadePlayer] (por ejemplo, desde [MainModule] con acceso a Room). Los marcadores
+ * se consumen automáticamente en la próxima llamada a [CrossFadePlayer.crossFade] y se
+ * limpian después de usarlos, evitando fugas de estado entre transiciones.
+ */
+object CrossFadeMarkerSource {
+    /** Marcadores de silencio del próximo track, o null si no hay datos disponibles. */
+    var markers: SilenceDetector.Markers? = null
+        private set
+
+    /** Establece los marcadores del próximo track. */
+    fun setMarkers(markers: SilenceDetector.Markers?) {
+        this.markers = markers
     }
 }
