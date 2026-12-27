@@ -33,3 +33,14 @@ Se avanzó en las funciones online solicitadas sin dar por terminadas las integr
 - La transferencia de playlists es solo un planificador revisable; no crea playlists en cuentas.
 - Spotify/Deezer/YouTube Music/Tidal requieren selección de proveedor, documentación oficial, OAuth y autorización explícita.
 - No se modificó el POC de YouTube ni se agregaron descargas.
+
+## Ampliación N18 — texto a playlist offline
+
+**Commit:** `ab570cf`
+
+- Se agregaron `PlaylistDraft`, `PlaylistDraftTrack`, estados de revisión y diff editable.
+- `PlaylistDraftParser` acepta listas de texto, CSV con encabezado y JSON con `tracks`.
+- `PlaylistDraftMatcher` compara contra candidatos locales y distingue coincidencia, revisión y falta de match.
+- Se agregaron tests puros para parser, diff y matcher, más `docs/research/12-texto-a-playlist.md` y la entrada `N18`.
+- Verificación estática: diff checks, delimitadores Kotlin y parseo de 579 XML correctos.
+- Pendientes: UI de revisión, adaptador de biblioteca, build/tests en CI y OAuth para escritura remota. No se integraron TuneMyMusic, Soundiiz, YouTube Data API ni yt-dlp.

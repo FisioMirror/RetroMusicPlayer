@@ -22,6 +22,7 @@
 | T4 | Elección de destino (vault vs biblioteca) | ⏳ Pendiente | — | T2 | Pendiente de UI de selección de destino |
 | T10 | Validar en dispositivo (Poco X4 Pro) | ⏳ Pendiente | — | CI verde | ADB en 39689 |
 | T11 | Recomendaciones online, fallback de AcoustID y planner de transferencia | 🚧 En curso | Vibe Agent | CI/dispositivo; proveedor y OAuth para streaming/cuentas | Commit `40bcec5`; previews y planificación implementados, sin build/tests locales. Detalle: `AGENTS_CONVERSATIONS/SESION_20261227_VIBE_ONLINE.md` |
+| T12 | Parser, draft, diff y matching de playlists desde texto/CSV/JSON | 🚧 En curso | Vibe Agent | UI, CI/dispositivo; OAuth para escritura remota | Commit `ab570cf`; base offline y tests creados, sin build/tests locales. Detalle en la misma conversación de Vibe |
 
 **Estado del CI:** Run 52157096063 (commit d7054de) — `in_progress`  
 **Último commit verde:** bed28eb (Fase 1 completa: A8, F6, F3, F4, N13, I3)
