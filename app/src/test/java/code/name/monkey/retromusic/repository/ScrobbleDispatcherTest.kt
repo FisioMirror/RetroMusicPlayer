@@ -65,6 +65,8 @@ class ScrobbleDispatcherTest {
     @Before
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
+        // Cada test arranca con cola y marcas de agua limpias.
+        java.io.File(context.filesDir, "scrobble_queue.json").delete()
         queue = ScrobbleQueueRepository(context)
         keys = ScrobbleKeyProvider(context)
         keys.clear()
@@ -174,7 +176,7 @@ class ScrobbleDispatcherTest {
         assertEquals("Tema", listen.trackMetadata.trackName)
         assertEquals("Artista", listen.trackMetadata.artistName)
         assertEquals("Álbum", listen.trackMetadata.releaseName)
-        assertEquals(200_000L, listen.trackMetadata.additionalInfo?.durationMs)
+        assertEquals(200_000L, listen.trackMetadata.additionalInfo?.durationMs ?: -1L)
         assertTrue("Last.fm no tiene opt-in para el baúl", lastFm.calls.isEmpty())
         assertTrue("La cola debe quedar vacía tras el éxito", queue.snapshot().isEmpty())
     }

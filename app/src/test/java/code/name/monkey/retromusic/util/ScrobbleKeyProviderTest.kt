@@ -94,7 +94,11 @@ class ScrobbleKeyProviderTest {
         assertFalse(keys.vaultLastFmScrobbleOptIn)
         assertTrue("El getter global es la unión de ambos", keys.vaultScrobbleOptIn)
 
-        keys.vaultOptInGlobalLegacyCompat()
+        // Compatibilidad legacy: el interruptor global viejo (clave vault_scrobble_opt_in)
+        // sigue sirviendo de valor por defecto para ambos destinos si nunca se tocaron.
+        keys.clear()
+        context.getSharedPreferences("retro_scrobble_keys", Context.MODE_PRIVATE)
+            .edit().putBoolean("vault_scrobble_opt_in", true).commit()
         assertTrue(keys.vaultListenBrainzScrobbleOptIn)
         assertTrue(keys.vaultLastFmScrobbleOptIn)
 

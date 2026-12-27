@@ -157,7 +157,7 @@ object VaultCryptoStore : VaultCipher {
         context: Context,
         encryptedFile: File,
         output: OutputStream,
-        digest: MessageDigest? = null
+        digest: MessageDigest?
     ): DigestResult {
         requireVaultFile(context, encryptedFile)
         val bytes = openDecryptedStream(context, encryptedFile).use { input ->
