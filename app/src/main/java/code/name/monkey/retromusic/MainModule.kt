@@ -50,6 +50,7 @@ import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
 import code.name.monkey.retromusic.service.djia.DjVoiceElevenLabs
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.FingerprintService
+import code.name.monkey.retromusic.service.staging.ImportAssistant
 import code.name.monkey.retromusic.service.tagflow.TagBackupRepository
 import code.name.monkey.retromusic.service.tagflow.TagSnapshotStore
 import code.name.monkey.retromusic.util.ElevenLabsKeyProvider
@@ -340,6 +341,14 @@ private val viewModules = module {
 
     single {
         VaultRepository(get(), get<VaultItemDao>())
+    }
+
+    single {
+        LibraryImportRepository(get())
+    }
+
+    single {
+        ImportAssistant(get(), get<VaultItemDao>())
     }
 
     single {

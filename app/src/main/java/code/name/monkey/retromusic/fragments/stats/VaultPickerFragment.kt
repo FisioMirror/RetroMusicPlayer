@@ -42,6 +42,8 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.db.VaultItemEntity
 import code.name.monkey.retromusic.databinding.FragmentVaultPickerBinding
 import code.name.monkey.retromusic.extensions.colorButtons
+import code.name.monkey.retromusic.fragments.LibraryViewModel
+import code.name.monkey.retromusic.fragments.ReloadType
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
 import code.name.monkey.retromusic.service.djia.DjSurface
@@ -53,6 +55,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
+import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import java.io.File
 
 /**
@@ -69,6 +72,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
 
     private val vaultRepository: VaultRepository by inject()
     private val vaultBackupRepository: VaultBackupRepository by inject()
+    private val libraryViewModel: LibraryViewModel by activityViewModel()
 
     /** Estado de desbloqueo en memoria; se pierde al salir o ir a segundo plano. */
     private var unlocked = false
@@ -107,7 +111,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
             context?.let { ctx ->
                 uris.forEach { VaultSafAccess.requestPersistableAccess(ctx, it) }
             }
-            addFiles(uris.toList())
+            ImportAssistantDialogFragment.show(this, uris.toList())
         }
     }
 
@@ -144,6 +148,15 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        parentFragmentManager.setFragmentResultListener(
+            ImportAssistantDialogFragment.REQUEST_KEY,
+            viewLifecycleOwner
+        ) { _, result ->
+            val vaultCount = result.getInt(ImportAssistantDialogFragment.RESULT_VAULT_COUNT)
+            val libraryCount = result.getInt(ImportAssistantDialogFragment.RESULT_LIBRARY_COUNT)
+            if (vaultCount > 0) reloadVault()
+            if (libraryCount > 0) reloadLibrary()
+        }
         binding.btnPickFolder.setOnClickListener {
             pickFolder.launch(null)
         }
@@ -675,40 +688,25 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                 updateSafNotice()
                 return@launch
             }
-            val (added, failed) = addUris(scan.uris)
             if (!isAdded) return@launch
-            val base = getString(R.string.vault_import_result, added, failed)
-            val message = if (scan.truncated) {
-                "$base ${getString(R.string.vault_saf_depth_truncated)}"
+            if (scan.uris.isEmpty()) {
+                showToast(getString(R.string.vault_import_result, 0, 0))
             } else {
-                base
+                if (scan.truncated) {
+                    showToast(getString(R.string.vault_saf_depth_truncated))
+                }
+                ImportAssistantDialogFragment.show(this@VaultPickerFragment, scan.uris)
             }
-            showToast(message)
-            reloadVault()
         }
     }
 
-    private fun addFiles(uris: List<Uri>) {
-        lifecycleScope.launch {
-            val (added, failed) = addUris(uris)
-            showToast(getString(R.string.vault_import_result, added, failed))
-            reloadVault()
-        }
-    }
-
-    private suspend fun addUris(uris: List<Uri>): Pair<Int, Int> = withContext(Dispatchers.IO) {
-        var added = 0
-        var failed = 0
-        uris.forEach { uri ->
-            try {
-                if (vaultRepository.addToVault(uri) != null) added++ else failed++
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                Log.e(TAG, "Could not securely add an audio file: ${e.javaClass.simpleName}", e)
-                failed++
-            }
-        }
-        added to failed
+    private fun reloadLibrary() {
+        libraryViewModel.forceReload(ReloadType.Songs)
+        libraryViewModel.forceReload(ReloadType.Albums)
+        libraryViewModel.forceReload(ReloadType.Artists)
+        libraryViewModel.forceReload(ReloadType.HomeSections)
+        libraryViewModel.forceReload(ReloadType.Genres)
+        libraryViewModel.forceReload(ReloadType.Suggestions)
     }
 
     private fun requestBackupPassword(uri: Uri, exporting: Boolean) {

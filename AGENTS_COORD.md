@@ -17,9 +17,9 @@
 | 9 | CrossFadePlayer.ambientVolumeFactor en setVolume() | ✅ Completo | Agente principal | — | CrossFadePlayer.kt |
 | 1(extra) | ImportAssistant + tests | ✅ Completo | Agente principal | — | service/staging/ImportAssistant.kt + test |
 | 2(extra) | ImportAssistantDialogFragment + layouts + strings | ✅ Completo | Agente principal | — | fragments/stats/, res/layout/, res/values/strings.xml |
-| T2 | Hoja de importación UI completa | ⏳ Pendiente | — | CI verde | ImportAssistantDialogFragment creado; falta wiring completo |
-| T3 | Detección de duplicados previo en hoja de importación | ⏳ Pendiente | — | T2 | ImportAssistant ya detecta duplicados por SHA-256 |
-| T4 | Elección de destino (vault vs biblioteca) | ⏳ Pendiente | — | T2 | Pendiente de UI de selección de destino |
+| T2 | Hoja de importación UI completa | 🚧 En curso | Vibe Agent | CI/dispositivo | Diálogo reconnectado con VaultPicker, selección, progreso y resultados implementados; falta build/tests y validación en dispositivo |
+| T3 | Detección de duplicados previo en hoja de importación | 🚧 En curso | Vibe Agent | CI/dispositivo | SHA-256 por streaming, duplicados del baúl, del lote y de MediaStore implementados; falta validación en dispositivo |
+| T4 | Elección de destino (vault vs biblioteca) | 🚧 En curso | Vibe Agent | CI/dispositivo | Radio baúl/biblioteca, copia MediaStore/fallback y recarga de biblioteca implementados; los originales se conservan |
 | T10 | Validar en dispositivo (Poco X4 Pro) | ⏳ Pendiente | — | CI verde | ADB en 39689 |
 | T11 | Recomendaciones online, identificación y planner de transferencia | 🚧 En curso | Vibe Agent | CI/dispositivo; token AudD; proveedor y OAuth para streaming/cuentas | AudD opt-in con consentimiento, fallback textual y AcoustID legado explícito implementados; N17 actualiza y reinicia la autorización de subida. Sin build/tests locales. Detalle: `AGENTS_CONVERSATIONS/SESION_20261227_VIBE_ONLINE.md` |
 | T12 | Parser, draft, diff, UI y matching de playlists desde texto/CSV/JSON | 🚧 En curso | Vibe Agent | CI/dispositivo; OAuth para escritura remota | UI offline, adaptador de biblioteca con exclusión de baúl/IDs sintéticos, selección manual, exclusión y guardado confirmado implementados; tests estáticos agregados, sin build/tests locales. Detalle en la misma conversación de Vibe |
@@ -46,23 +46,19 @@
 ## 3. QUÉ NECESITA CADA TAREA PENDIENTE
 
 ### T2 — Hoja de importación UI
-- **Necesita:** `ImportAssistantDialogFragment` ya existe (archivo creado). Faltan:
-  - Wiring completo con el botón "Importar archivos" en la UI del baúl
-  - Conexión con `VaultRepository.addToVault` para guardar realmente
-  - Progreso visual durante la importación
-- **Bloqueado por:** Nada (puede empezar inmediatamente)
+- **Implementado:** `ImportAssistantDialogFragment` infla su binding en `onCreateDialog`, muestra borradores, selección, progreso y resultados; `VaultPickerFragment` abre el diálogo y recarga el baúl/biblioteca al confirmar.
+- **Pendiente:** build, tests y prueba en dispositivo; no se declara completo sin esa evidencia.
+- **Bloqueado por:** CI/dispositivo.
 
 ### T3 — Detección de duplicados previo
-- **Necesita:** `ImportAssistant` ya usa `vaultItemDao.findBySha256(sha)` para detectar duplicados. Faltan:
-  - Mostrar en la UI cuáles son duplicados (ya hay estado `DUPLICATE` en `StagingItem`)
-  - Opción para sobresaltar o saltar duplicados
-- **Bloqueado por:** T2 (UI base)
+- **Implementado:** SHA-256 por streaming, duplicados del baúl, del propio lote y de entradas de MediaStore con el mismo tamaño; los duplicados no son seleccionables.
+- **Pendiente:** validar con archivos reales y permisos de MediaStore en dispositivo.
+- **Bloqueado por:** CI/dispositivo.
 
 ### T4 — Elección de destino (vault vs biblioteca)
-- **Necesita:** Radio buttons o checkbox en `ImportAssistantDialogFragment` para elegir si guardar en el baúl privado o en la biblioteca general
-  - Si destino = biblioteca → usar `SongRepository`/`MediaStore` en lugar de `VaultRepository.addToVault`
-  - Si destino = baúl → usar `VaultRepository.addToVault` (ya existe)
-- **Bloqueado por:** T2 (UI base del diálogo)
+- **Implementado:** radio baúl/biblioteca; baúl usa `VaultRepository.addToVault(deleteOriginal = false)` y biblioteca usa `LibraryImportRepository` (MediaStore Q+ o copia + MediaScanner pre-Q). No se borra el original.
+- **Pendiente:** build, tests y validación de ambos destinos en dispositivo.
+- **Bloqueado por:** CI/dispositivo.
 
 ### T10 — Validar en dispositivo
 - **Necesita:** ADB en `127.0.0.1:39689` (Poco X4 Pro, Android 13)
@@ -79,7 +75,8 @@
 | `app/src/main/java/code/name/monkey/retromusic/fragments/stats/VaultPickerFragment.kt` | Baúl privado, importación SAF, menú de opciones | A8, F1, F3, F6 |
 | `app/src/main/java/code/name/monkey/retromusic/fragments/stats/VaultRepository.kt` | addToVault, restoreToOriginal, deleteItem, markOriginalRestored | A8, F3, F6, T4 (destino vault) |
 | `app/src/main/java/code/name/monkey/retromusic/service/staging/StagingAssetDraft.kt` | Borrador temporal de ingesta | T2, T3, T4 |
-| `app/src/main/java/code/name/monkey/retromusic/service/staging/ImportAssistant.kt` | Orquestador de ingesta | T2, T3, T4 |
+| `app/src/main/java/code/name/monkey/retromusic/service/staging/ImportAssistant.kt` | Orquestador de ingesta y deduplicación | T2, T3, T4 |
+| `app/src/main/java/code/name/monkey/retromusic/repository/LibraryImportRepository.kt` | Copia a biblioteca y duplicados de MediaStore | T3, T4 |
 | `app/src/main/java/code/name/monkey/retromusic/fragments/stats/ImportAssistantDialogFragment.kt` | UI de hoja de importación | T2, T3, T4 |
 | `app/src/main/java/code/name/monkey/retromusic/repository/ScrobbleRepository.kt` | shouldScrobble (duración, baúl, opt-in) | E1, A2 |
 | `app/src/main/java/code/name/monkey/retromusic/util/PanoScrobblerDetector.kt` | Detectar Pano instalado | E1 |
