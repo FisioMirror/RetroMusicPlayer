@@ -31,6 +31,8 @@ import code.name.monkey.retromusic.model.CategoryInfo
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.PlaylistSongsLoader
 import code.name.monkey.retromusic.service.MusicService
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.DjSurface
 import code.name.monkey.retromusic.util.AppRater
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.logE
@@ -60,6 +62,18 @@ class MainActivity : AbsCastActivity() {
         }
 
         WhatsNewFragment.showChangeLog(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        DjAssistantContextStore.update {
+            it.copy(
+                surface = DjSurface.HOME,
+                currentTrack = null,
+                vaultUnlocked = false,
+                audioUploadAuthorized = false
+            )
+        }
     }
 
     private fun setupNavigationController() {

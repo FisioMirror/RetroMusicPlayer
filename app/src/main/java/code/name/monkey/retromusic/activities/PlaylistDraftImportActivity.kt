@@ -23,6 +23,7 @@ import code.name.monkey.retromusic.service.staging.PlaylistDraft
 import code.name.monkey.retromusic.service.staging.PlaylistDraftParser
 import code.name.monkey.retromusic.service.staging.PlaylistDraftStatus
 import code.name.monkey.retromusic.service.staging.PlaylistDraftTrack
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -101,8 +102,10 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
     private suspend fun ensureLibrary() {
         if (libraryLoaded) return
         val songs = withContext(Dispatchers.IO) { repository.allSongs() }
-        librarySongs = songs
-        candidates = withContext(Dispatchers.IO) { PlaylistDraftLibraryAdapter.fromSongs(songs) }
+        librarySongs = songs.filterNot { it.isVaultContent() }
+        candidates = withContext(Dispatchers.IO) {
+            PlaylistDraftLibraryAdapter.fromSongs(librarySongs)
+        }
         libraryLoaded = true
     }
 

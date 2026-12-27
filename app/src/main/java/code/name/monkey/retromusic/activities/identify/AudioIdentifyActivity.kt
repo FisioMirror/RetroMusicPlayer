@@ -34,6 +34,8 @@ import code.name.monkey.retromusic.repository.IdentifyResult
 import code.name.monkey.retromusic.repository.PendingTagItem
 import code.name.monkey.retromusic.repository.PendingTagQueueRepository
 import code.name.monkey.retromusic.repository.SongRepository
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.DjSurface
 import code.name.monkey.retromusic.service.tagflow.PreviewPlayer
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.tagflow.pickPreview
@@ -102,6 +104,16 @@ class AudioIdentifyActivity : AppCompatActivity() {
         binding.toolbar.setNavigationOnClickListener { finish() }
         updateStatus()
         updatePendingButton()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        DjAssistantContextStore.update {
+            it.copy(
+                surface = DjSurface.IDENTIFY,
+                audioUploadAuthorized = identifyKeys.canIdentifyWithAudd()
+            )
+        }
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
@@ -376,6 +388,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
     private fun updatePendingButton() {
         lifecycleScope.launch {
             val count = withContext(Dispatchers.IO) { pendingTags.count() }
+            DjAssistantContextStore.update { it.copy(pendingTags = count) }
             binding.btnPendingTags.text = getString(R.string.identify_pending_count, count)
         }
     }
@@ -389,6 +402,13 @@ class AudioIdentifyActivity : AppCompatActivity() {
     override fun onDestroy() {
         scanJob?.cancel()
         PreviewPlayer.stop()
+        DjAssistantContextStore.update {
+            it.copy(
+                surface = DjSurface.HOME,
+                currentTrack = null,
+                audioUploadAuthorized = false
+            )
+        }
         super.onDestroy()
     }
 

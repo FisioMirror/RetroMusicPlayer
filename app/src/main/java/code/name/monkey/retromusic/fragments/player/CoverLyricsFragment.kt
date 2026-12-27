@@ -20,6 +20,7 @@ import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.MusicProgressViewUpdateHelper
 import code.name.monkey.retromusic.model.lyrics.AbsSynchronizedLyrics
 import code.name.monkey.retromusic.model.lyrics.Lyrics
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.LyricUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.color.MediaNotificationProcessor
@@ -98,15 +99,19 @@ class CoverLyricsFragment : AbsMusicServiceFragment(R.layout.fragment_cover_lyri
 
     private fun updateLyrics() {
         lyrics = null
+        val song = MusicPlayerRemote.currentSong
+        if (song.isVaultContent()) {
+            if (_binding != null) hideLyricsLayout()
+            return
+        }
         lifecycleScope.launch(Dispatchers.IO) {
-            val song = MusicPlayerRemote.currentSong
             lyrics = try {
                 val lrcFile: File? = LyricUtil.getSyncedLyricsFile(song)
                 val data: String = LyricUtil.getStringFromLrc(lrcFile)
                 Lyrics.parse(song,
                     data.ifEmpty {
                         // Get Embedded Lyrics
-                        LyricUtil.getEmbeddedSyncedLyrics(song.data)
+                        LyricUtil.getEmbeddedSyncedLyrics(song)
                     }
                 )
             } catch (err: FileNotFoundException) {

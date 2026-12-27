@@ -56,6 +56,18 @@ object SongMenuHelper : KoinComponent {
 
     fun handleMenuClick(activity: FragmentActivity, song: Song, menuItemId: Int): Boolean {
         val libraryViewModel = activity.getViewModel() as LibraryViewModel
+        if (song.isVaultContent()) {
+            when (menuItemId) {
+                R.id.action_add_to_playlist,
+                R.id.action_delete_from_device,
+                R.id.action_tag_editor,
+                R.id.action_move_to_vault,
+                R.id.action_add_to_blacklist -> {
+                    activity.showToast(R.string.vault_share_blocked)
+                    return true
+                }
+            }
+        }
         when (menuItemId) {
             R.id.action_set_as_ringtone -> {
                 if (song.isVaultContent()) {

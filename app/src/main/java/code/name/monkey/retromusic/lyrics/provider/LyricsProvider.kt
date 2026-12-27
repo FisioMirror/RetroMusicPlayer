@@ -1,6 +1,7 @@
 package code.name.monkey.retromusic.lyrics.provider
 
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.PreferenceUtil
 
 /**
@@ -89,7 +90,7 @@ class LyricsOrchestrator(
         albumName: String?,
         durationSec: Int?
     ): Pair<String, Boolean>? {
-        if (!remoteEnabled) {
+        if (song.isVaultContent() || !remoteEnabled) {
             return null
         }
 

@@ -7,7 +7,7 @@
 **Texto a playlist y transferencias:** `docs/research/12-texto-a-playlist.md`.
 **Privacidad en superficies externas:** `docs/research/13-privacidad-superficies.md`.
 
-**Actualización de editor/IA:** las sugerencias NVIDIA son opt-in y revisables; las candidatas se enriquecen con portada/género/año, las portadas múltiples tienen snapshot binario y el lote cubre ReplayGain/copyright. **Identificación:** AudD es la ruta principal opt-in con token y consentimiento; AcoustID queda como legado explícito y Deezer/iTunes textual como fallback. **N18** ya incluye UI offline de revisión, adaptador de biblioteca, selección manual, exclusión, diff y guardado local confirmado; OAuth para servicios externos sigue pendiente. Todos estos cambios requieren build y tests de CI.
+**Actualización de editor/IA:** las sugerencias NVIDIA son opt-in y revisables; las candidatas se enriquecen con portada/género/año, las portadas múltiples tienen snapshot binario y el lote cubre ReplayGain/copyright. **Identificación:** AudD es la ruta principal opt-in con token y consentimiento; AcoustID queda como legado explícito y Deezer/iTunes textual como fallback. **N18** ya incluye UI offline de revisión, adaptador de biblioteca, selección manual, exclusión, diff y guardado local confirmado; OAuth para servicios externos sigue pendiente. **N17** agrega contexto DJ en memoria y política de permisos; la privacidad del baúl se extiende a letras, Glide, menús, ficha técnica, historial y logs. Todos estos cambios requieren build y tests de CI.
 
 ---
 
@@ -52,6 +52,7 @@
 | A9 | Previews de audio | Deezer `preview` 30s / iTunes `previewUrl` | Reproducir preview para confirmar el match antes de aplicar; reutilizado por recomendaciones online | ✅ · 🟢 |
 | N15 | Recomendaciones online | Deezer/iTunes candidates + `OnlineRecommendationPlanner` | Semilla desde la canción actual, scoring por artista/título/duración y preview de 30 s; fallback a recomendaciones locales si online falla o no hay previews. Full streaming y cuentas requieren proveedor oficial, SDK/OAuth y autorización | 🚧 · 🟡 |
 | N16 | Transferencia de playlists | `PlaylistTransferPlanner` + `providerId` | Comparar y revisar coincidencias antes de crear nada. No hay OAuth ni creación en Spotify/Deezer/YouTube Music/Tidal todavía | 🚧 · 🔴 |
+| N17 | Asistente/DJ transversal | `DjAssistantContextStore` + `DjAssistantPolicy` + integración en Main/editor/identificación/baúl/sesiones | Contexto en memoria, permisos por superficie y reinicio de privilegios al salir. Falta completar acciones y validación CI/dispositivo | 🚧 · 🟡 |
 | N18 | Playlists desde texto/CSV/JSON | `PlaylistDraftImportActivity` + `PlaylistDraftParser` + `PlaylistDraftMatcher` + `PlaylistDraftLibraryAdapter` | UI offline con edición, selección manual, exclusión, diff y guardado local confirmado. Falta validación CI/dispositivo y escritura remota con OAuth | 🚧 · 🟡 |
 
 **Pipeline A (orden):** tags locales → si faltan, huella (C1) → MusicBrainz por MBID → CAA → confirmar usuario → `TagWriter.writeTagsToFiles` + `MediaScannerConnection.scanFile`.
@@ -142,7 +143,7 @@
 | F4 | Acceso oculto | 3 toques (modo privado stats) + long-press (baúl) (hecho) | — | ✅ · 🟢 |
 | F5 | Stats separadas | `includeVault` (hecho) | — | ✅ · 🟢 |
 | F6 | Backup/export | Export cifrado | Riesgo al desinstalar; documentar | 💡 · 🟡 |
-| N12 | Fugas del baúl en superficies externas | `VaultPresentationPolicy` + `Song.isVaultContent()` + presentación genérica | MediaService, Android Auto, notificaciones, lockscreen, Drive Mode, widgets y recents usan la presentación sanitizada; compartición del baúl bloqueada. Caché/logs y validación en dispositivo siguen pendientes | 🚧 · 🔴 |
+| N12 | Fugas del baúl en superficies externas | `VaultPresentationPolicy` + `Song.isVaultContent()` + presentación genérica | MediaService, Android Auto, notificaciones, lockscreen, Drive Mode, widgets, recents, letras, Glide, menús y ficha técnica usan presentación sanitizada o bloqueo; historial/play count/salud excluyen IDs sintéticos. Caché/logs y validación en dispositivo siguen pendientes | 🚧 · 🔴 |
 
 ---
 

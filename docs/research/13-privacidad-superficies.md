@@ -18,13 +18,18 @@ Este permiso no se confunde con los modos visuales `DISCREET`, `BALANCED` y `COM
 - `PersistentStorage` guarda una entrada genérica no reproducible para el baúl sin permiso; `ShareInstagramStory`, los diálogos y los menús de compartir bloquean `VaultSong`.
 - MediaService, Android Auto, notificaciones y broadcasts públicos también usan la detección por tipo o ID sintético.
 - Se agregaron tests Robolectric para presentación de `VaultSong`, IDs sintéticos y canciones públicas.
+- `LyricsFragment`, `CoverLyricsFragment` y `PlayerAlbumCoverFragment` bloquean letras del baúl; `LyricUtil` y `LyricsOrchestrator` agregan guards centrales para no leer archivos ni enviar metadatos a proveedores remotos.
+- `RetroGlideExtension.getSongModel()` devuelve el artwork genérico para `VaultSong`/IDs sintéticos en lugar de recibir `song.data`.
+- Los menús de una y varias canciones bloquean editor, playlist, borrado, renombrado y otras acciones de exportación cuando incluyen el baúl; `SongDetailDialog` muestra sólo presentación genérica.
+- `MusicService`, `SongPlayCountHelper`, `TopPlayedRepository` y `LibraryHealthAnalyzer` excluyen contenido privado de historial, play count, cursores y análisis; los logs de salud ya no incluyen título ni mensaje de excepción.
+- `DjAssistantContextStore` mantiene sólo datos genéricos para pistas del baúl y reinicia superficie, pista y autorización al cerrar pantallas; `VaultPickerFragment` pierde el estado desbloqueado al salir.
 
 ## Superficies que siguen pendientes
 
-Ya se aplicó presentación genérica o bloqueo de exportación en lockscreen, Drive Mode, widgets, recents y compartición. Quedan por auditar la caché de Glide/imágenes, historial local y logs, además de validar en dispositivo notificaciones, lockscreen, Android Auto, widgets y recents con una pista real del baúl. No se debe marcar N12 como completo hasta esas pruebas.
+Ya se aplicó presentación genérica o bloqueo de exportación en las superficies anteriores. Todavía falta auditar exhaustivamente la caché binaria de Glide y los logs de terceros, además de validar en dispositivo notificaciones, lockscreen, Android Auto, widgets, recents y letras con una pista real del baúl. No se debe marcar N12 como completo hasta esas pruebas.
 
 ## Próximo orden recomendado
 
-1. Auditar caché de artwork, historial local y logs sin imprimir metadatos privados.
-2. Ejecutar tests de fuga y validación en dispositivo con una pista del baúl.
+1. Ejecutar tests de fuga y validación en dispositivo con una pista real del baúl, incluyendo cachés y logs.
+2. Revisar cualquier caller nuevo de `MetadataRepository` para no pasar metadatos del baúl a servicios externos.
 3. Mantener N12 parcial hasta evidencia de esas pruebas; N18 local ya está implementado, pero OAuth sigue separado.

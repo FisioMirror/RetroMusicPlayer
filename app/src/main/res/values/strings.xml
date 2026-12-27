@@ -563,6 +563,7 @@
     <string name="vault_confirm_note">El baúl es privado: solo vos podés ver sus canciones</string>
     <string name="vault_notification_title">Reproducción privada</string>
     <string name="vault_notification_text">Contenido del baúl privado</string>
+    <string name="lyrics_vault_blocked">Por privacidad, las letras del baúl privado no están disponibles.</string>
     <string name="vault_share_blocked">Por privacidad, no se pueden compartir archivos ni metadatos del baúl privado.</string>
     <string name="vault_added_files">%1$d archivos agregados al baúl</string>
     <string name="vault_import_result">%1$d archivos agregados; %2$d no se pudieron agregar</string>

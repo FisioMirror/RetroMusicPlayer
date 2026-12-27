@@ -15,6 +15,8 @@
 - `IdentifyRepository` bloquea el baúl antes de red, no reintenta automáticamente la subida y usa Deezer/iTunes textual como fallback. `AuddResponseMapper` tolera campos opcionales de Apple Music/MusicBrainz y errores de respuesta.
 - La configuración está en el menú del editor de tags e informa que AudD puede conservar audio hasta 72 horas y huellas por más tiempo según su política.
 - Se agregaron tests de mapeo y validación estática; build, tests en CI y una identificación real con token/dispositivo siguen pendientes.
+- N17 refresca `audioUploadAuthorized` desde `IdentifyKeyProvider` al entrar a identificación o sesión DJ y lo reinicia al salir. `DjAssistantPolicy` niega `IDENTIFY_AUDIO` para el baúl incluso con el baúl desbloqueado y exige consentimiento explícito para archivos públicos.
+- Las rutas de letras y metadatos del baúl permanecen bloqueadas antes de llamar a proveedores; cualquier caller nuevo debe conservar ese guard.
 
 ## 1. Contexto y estado actual en el código
 

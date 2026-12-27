@@ -1290,10 +1290,12 @@ class MusicService : MediaBrowserServiceCompat(),
                 savePositionInTrack()
                 serviceScope.launch(IO) {
                     val currentSong = currentSong
-                    HistoryStore.getInstance(this@MusicService).addSongId(currentSong.id)
-                    if (songPlayCountHelper.shouldBumpPlayCount()) {
-                        SongPlayCountStore.getInstance(this@MusicService)
-                            .bumpPlayCount(songPlayCountHelper.song.id)
+                    if (!currentSong.isVaultContent()) {
+                        HistoryStore.getInstance(this@MusicService).addSongId(currentSong.id)
+                        if (songPlayCountHelper.shouldBumpPlayCount()) {
+                            SongPlayCountStore.getInstance(this@MusicService)
+                                .bumpPlayCount(songPlayCountHelper.song.id)
+                        }
                     }
                     songPlayCountHelper.notifySongChanged(currentSong)
                     storage.saveSong(currentSong)

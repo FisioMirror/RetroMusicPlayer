@@ -3,16 +3,22 @@ package code.name.monkey.retromusic.service.vault
 import android.app.Application
 import android.content.Context
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.LibraryHealthAnalyzer
+import code.name.monkey.retromusic.service.djia.updateSong
+import code.name.monkey.retromusic.util.LyricUtil
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import kotlinx.coroutines.runBlocking
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = Application::class)
@@ -77,6 +83,38 @@ class VaultSongPresentationTest {
             albumArtist = ""
         )
         assertSame(song, song.forExternalPresentation(context))
+    }
+
+    @Test
+    fun assistantContextNeverCopiesVaultMetadata() {
+        DjAssistantContextStore.reset()
+        DjAssistantContextStore.update { it.copy(vaultUnlocked = true) }
+        DjAssistantContextStore.updateSong(
+            vaultSong(),
+            privateTitle = "Título privado",
+            privateSubtitle = "Contenido privado"
+        )
+
+        val track = DjAssistantContextStore.snapshot().currentTrack!!
+        assertNotEquals("Secret title", track.title)
+        assertNotEquals("Secret artist", track.artist)
+        assertTrue(track.isVault)
+    }
+
+    @Test
+    fun lyricUtilitiesSkipVaultContent() {
+        val song = vaultSong()
+
+        assertEquals(null, LyricUtil.getSyncedLyricsFile(song))
+        assertEquals(null, LyricUtil.getEmbeddedSyncedLyrics(song))
+    }
+
+    @Test
+    fun healthAnalyzerSkipsVaultSongs() = runBlocking {
+        val report = LibraryHealthAnalyzer.analyzeLibrary(context, listOf(vaultSong()))
+
+        assertEquals(0, report.totalSongs)
+        assertTrue(report.issues.isEmpty())
     }
 
     private fun vaultSong() = VaultSong(

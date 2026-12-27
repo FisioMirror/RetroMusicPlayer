@@ -43,6 +43,8 @@ import code.name.monkey.retromusic.db.VaultItemEntity
 import code.name.monkey.retromusic.databinding.FragmentVaultPickerBinding
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.DjSurface
 import code.name.monkey.retromusic.service.vault.VaultLockManager
 import code.name.monkey.retromusic.service.vault.VaultPinHasher
 import code.name.monkey.retromusic.service.vault.VaultSafAccess
@@ -186,11 +188,15 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
         // Al salir o mandar la app a segundo plano se vuelve a pedir el bloqueo.
         unlocked = false
         _binding?.etVaultPin?.text?.clear()
+        DjAssistantContextStore.update { it.copy(vaultUnlocked = false) }
     }
 
     override fun onDestroyView() {
         activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         biometricPrompt = null
+        DjAssistantContextStore.update {
+            it.copy(surface = DjSurface.HOME, vaultUnlocked = false)
+        }
         super.onDestroyView()
         _binding = null
     }
@@ -200,6 +206,12 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
         val b = _binding ?: return
         val lockEnabled = VaultLockManager.isLockEnabled(requireContext())
         val locked = lockEnabled && !unlocked
+        DjAssistantContextStore.update {
+            it.copy(
+                surface = DjSurface.VAULT,
+                vaultUnlocked = !lockEnabled || unlocked
+            )
+        }
         b.vaultLockContainer.visibility = if (locked) View.VISIBLE else View.GONE
         b.vaultContent.visibility = if (locked) View.GONE else View.VISIBLE
         if (locked) {

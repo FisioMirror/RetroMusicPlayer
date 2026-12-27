@@ -3,6 +3,7 @@ package code.name.monkey.retromusic.lyrics.provider
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.network.LrclibService
 import code.name.monkey.retromusic.network.LrclibTrack
+import code.name.monkey.retromusic.service.vault.VaultSong
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -338,6 +339,45 @@ class LyricsProviderTest {
         assertNotNull("debe devolver letra de NetEase", result)
         assertEquals("Letra NetEase", result!!.first)
         assertFalse("NetEase no entrega word-sync a nivel de palabra", result!!.second == true)
+    }
+
+    @Test
+    fun orquestador_baulNoLlamaAProveedores() {
+        val primaryCalled = AtomicBoolean(false)
+        val fallbackCalled = AtomicBoolean(false)
+        val primary = object : LyricsProvider {
+            override suspend fun fetch(
+                song: Song, artistName: String, trackName: String,
+                albumName: String?, durationSec: Int?
+            ): LyricsResult {
+                primaryCalled.set(true)
+                return LyricsResult("Letra", null, LyricsSource.LRCLIB)
+            }
+        }
+        val fallback = object : LyricsProvider {
+            override suspend fun fetch(
+                song: Song, artistName: String, trackName: String,
+                albumName: String?, durationSec: Int?
+            ): LyricsResult {
+                fallbackCalled.set(true)
+                return LyricsResult(null, null, LyricsSource.NONE)
+            }
+        }
+        val orch = LyricsOrchestrator(
+            primary = primary,
+            fallback = fallback,
+            remoteEnabled = true,
+            neteaseFallback = true
+        )
+        val vaultSong = song(id = VaultSong.syntheticIdFor(1))
+
+        val result = runBlocking {
+            orch.fetchLyrics(vaultSong, "A", "B", null, null)
+        }
+
+        assertNull(result)
+        assertFalse(primaryCalled.get())
+        assertFalse(fallbackCalled.get())
     }
 
     @Test

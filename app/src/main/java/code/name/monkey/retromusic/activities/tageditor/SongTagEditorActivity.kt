@@ -45,6 +45,8 @@ import code.name.monkey.retromusic.repository.AppActivityRepository
 import code.name.monkey.retromusic.repository.hasHighConfidenceArtistMismatch
 import code.name.monkey.retromusic.repository.MetadataRepository
 import code.name.monkey.retromusic.repository.TrackMetadata
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.DjSurface
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmInsight
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
@@ -110,6 +112,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         super.onCreate(savedInstanceState)
         setUpViews()
         applyIncomingMetadataSuggestion()
+        DjAssistantContextStore.update { it.copy(surface = DjSurface.TAG_EDITOR) }
         setSupportActionBar(binding.toolbar)
         binding.appBarLayout?.statusBarForeground =
             MaterialShapeDrawable.createWithElevationOverlay(this)
@@ -1103,6 +1106,17 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
     ): String {
         val names = labels.filter { it.category == category }.joinToString(", ") { it.name }
         return if (names.isBlank()) "" else "${getString(titleRes)}: $names"
+    }
+
+    override fun onDestroy() {
+        DjAssistantContextStore.update {
+            it.copy(
+                surface = DjSurface.HOME,
+                currentTrack = null,
+                audioUploadAuthorized = false
+            )
+        }
+        super.onDestroy()
     }
 
     companion object {

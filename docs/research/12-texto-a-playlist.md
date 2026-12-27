@@ -32,7 +32,7 @@ Los errores se informan por línea o elemento, sin copiar el contenido pegado en
 
 ## UI local de revisión implementada
 
-`activities/PlaylistDraftImportActivity.kt` se abre desde el diálogo «Import playlist». Permite pegar texto/CSV/JSON, analizar, cargar candidatos en `Dispatchers.IO`, editar/eliminar/agregar filas, excluir, elegir manualmente una canción de la biblioteca, consultar el diff y confirmar antes de crear o actualizar una playlist local. `PlaylistDraftLibraryAdapter` excluye `VaultSong` y IDs sintéticos. Las filas pendientes, dudosas o excluidas no se insertan.
+`activities/PlaylistDraftImportActivity.kt` se abre desde el diálogo «Import playlist». Permite pegar texto/CSV/JSON, analizar, cargar candidatos en `Dispatchers.IO`, editar/eliminar/agregar filas, excluir, elegir manualmente una canción de la biblioteca, consultar el diff y confirmar antes de crear o actualizar una playlist local. `PlaylistDraftLibraryAdapter` excluye `VaultSong` y IDs sintéticos, incluso si se pierde el tipo parcelable; se agregaron tests para duraciones y exclusión. Las filas pendientes, dudosas o excluidas no se insertan.
 
 ## Próximos pasos separados por riesgo
 

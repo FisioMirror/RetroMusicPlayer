@@ -41,6 +41,18 @@ object SongsMenuHelper : KoinComponent {
         songs: List<Song>,
         menuItemId: Int
     ): Boolean {
+        if (songs.any { it.isVaultContent() }) {
+            when (menuItemId) {
+                R.id.action_add_to_playlist,
+                R.id.action_delete_from_device,
+                R.id.action_batch_tag_editor,
+                R.id.action_rename_files,
+                R.id.action_move_to_vault -> {
+                    activity.showToast(R.string.vault_share_blocked)
+                    return true
+                }
+            }
+        }
         when (menuItemId) {
             R.id.action_play_next -> {
                 MusicPlayerRemote.playNext(songs)

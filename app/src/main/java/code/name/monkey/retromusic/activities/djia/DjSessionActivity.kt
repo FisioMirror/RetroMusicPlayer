@@ -54,6 +54,13 @@ import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.repository.TrackMetadata
 import code.name.monkey.retromusic.service.djia.AudioDspAnalyzer
 import code.name.monkey.retromusic.service.djia.ArtistFatigueDecay
+import code.name.monkey.retromusic.service.djia.DjAction
+import code.name.monkey.retromusic.service.djia.DjActionRequest
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.DjAssistantPolicy
+import code.name.monkey.retromusic.service.djia.DjAuthorization
+import code.name.monkey.retromusic.service.djia.DjSurface
+import code.name.monkey.retromusic.service.djia.updateSong
 import code.name.monkey.retromusic.service.djia.AudioPcmDecoder
 import code.name.monkey.retromusic.service.djia.SilenceDetector
 import code.name.monkey.retromusic.service.djia.SilenceEdgeMerger
@@ -76,7 +83,10 @@ import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.AudioTagService
 import code.name.monkey.retromusic.service.identify.YamnetLabelMap
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import code.name.monkey.retromusic.service.vault.VaultSong
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.ElevenLabsKeyProvider
+import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.TitleCleaner
@@ -111,6 +121,7 @@ class DjSessionActivity : AppCompatActivity() {
     private val djIntroOutroMarkerDao by inject<DjIntroOutroMarkerDao>()
     private val metadataRepository by inject<MetadataRepository>()
     private val identifyRepository by inject<IdentifyRepository>()
+    private val identifyKeys by inject<IdentifyKeyProvider>()
     private val pendingTags by inject<PendingTagQueueRepository>()
     private val audioModelDownloader by inject<AudioModelDownloader>()
     private val nvidiaAiAssistant by inject<NvidiaAiMetadataAssistant>()
@@ -265,6 +276,11 @@ class DjSessionActivity : AppCompatActivity() {
         rebuild()
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateAssistantContext()
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
         if (item.itemId == android.R.id.home) {
             finish()
@@ -343,8 +359,38 @@ class DjSessionActivity : AppCompatActivity() {
         DayPart.NOCHE -> getString(R.string.dj_session_daypart_noche)
     }
 
+    private fun updateAssistantContext() {
+        DjAssistantContextStore.update {
+            it.copy(
+                surface = DjSurface.DJ_SESSION,
+                mood = currentRules.targetMood.name,
+                audioUploadAuthorized = identifyKeys.canIdentifyWithAudd()
+            )
+        }
+        DjAssistantContextStore.updateSong(
+            MusicPlayerRemote.currentSong,
+            getString(R.string.vault_notification_title),
+            getString(R.string.vault_notification_text)
+        )
+    }
+
+    private fun authorizeAssistant(action: DjAction, song: Song): DjAuthorization {
+        DjAssistantContextStore.updateSong(
+            song,
+            getString(R.string.vault_notification_title),
+            getString(R.string.vault_notification_text)
+        )
+        return DjAssistantPolicy.authorize(
+            DjActionRequest(action),
+            DjAssistantContextStore.snapshot()
+        )
+    }
+
     private fun rebuild() {
+        updateAssistantContext()
         lifecycleScope.launch(Dispatchers.Main) {
+            val pendingCount = withContext(Dispatchers.IO) { pendingTags.count() }
+            DjAssistantContextStore.update { it.copy(pendingTags = pendingCount) }
             val inputs = withContext(Dispatchers.IO) {
                 if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
                 if (audioFeatures.isEmpty()) {
@@ -364,7 +410,7 @@ class DjSessionActivity : AppCompatActivity() {
                     includeVault = false
                 )
                 MixInputs(
-                    candidates = librarySongs,
+                    candidates = librarySongs.filterNot { it.isVaultContent() },
                     features = audioFeatures,
                     fatigue = ArtistFatigueDecay.penalties(recentEvents, now),
                     songPlayCounts = historyEvents.groupingBy { it.songId }.eachCount(),
@@ -574,7 +620,7 @@ class DjSessionActivity : AppCompatActivity() {
             showToast(getString(R.string.dj_a4_no_song))
             return
         }
-        if (VaultCryptoStore.isVaultFile(applicationContext, File(song.data))) {
+        if (song.isVaultContent() || VaultCryptoStore.isVaultFile(applicationContext, File(song.data))) {
             showToast(getString(R.string.dj_a4_vault_skip))
             return
         }
@@ -851,13 +897,17 @@ class DjSessionActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.dj_session_similar_none_playing, Toast.LENGTH_SHORT).show()
             return
         }
+        if (current.isVaultContent()) {
+            Toast.makeText(this, R.string.dj_session_vault_blocked, Toast.LENGTH_LONG).show()
+            return
+        }
         lifecycleScope.launch(Dispatchers.Main) {
             val (songs, features) = withContext(Dispatchers.IO) {
                 if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
                 if (audioFeatures.isEmpty()) {
                     audioFeatures = audioFeaturesDao.getAll().associate { it.toMixAudioFeatures() }
                 }
-                librarySongs to audioFeatures
+                librarySongs.filterNot { it.isVaultContent() } to audioFeatures
             }
             fun profileOf(song: Song): TrackSimilarity.Profile {
                 val f = features[song.id]
@@ -891,7 +941,9 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun selectSongForEnrichment() {
-        val songs = adapter.itemsSnapshot().filter(::needsMetadata)
+        val songs = adapter.itemsSnapshot()
+            .filterNot { it.isVaultContent() }
+            .filter(::needsMetadata)
         if (songs.isEmpty()) {
             pendingTagEditorSong = null
             binding.btnOpenTagEditor.visibility = View.GONE
@@ -946,6 +998,10 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun searchOnlineMetadata(song: Song) {
+        if (authorizeAssistant(DjAction.NETWORK_METADATA, song) == DjAuthorization.DENIED) {
+            showTagEditorFallback(song, getString(R.string.dj_session_vault_blocked))
+            return
+        }
         runEnrichment(song, R.string.dj_session_enrich_working) {
             val metadata = withContext(Dispatchers.IO) {
                 metadataRepository.searchByText(
@@ -964,6 +1020,18 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun identifyByFingerprint(song: Song) {
+        val authorization = authorizeAssistant(DjAction.IDENTIFY_AUDIO, song)
+        if (authorization == DjAuthorization.DENIED) {
+            showTagEditorFallback(
+                song,
+                if (song.isVaultContent()) {
+                    getString(R.string.dj_session_vault_blocked)
+                } else {
+                    getString(R.string.dj_session_enrich_fingerprint_key)
+                }
+            )
+            return
+        }
         val file = readableLibraryFile(song) ?: return
         runEnrichment(song, R.string.dj_session_enrich_working) {
             val result = withContext(Dispatchers.IO) { identifyRepository.identify(file) }
@@ -1046,6 +1114,7 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun requestNvidiaAi(song: Song) {
+        if (isVaultSong(song)) return
         if (!nvidiaAiKeyProvider.hasApiKey()) {
             showNvidiaKeyDialog { requestNvidiaAi(song) }
             return
@@ -1112,6 +1181,7 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun suggestWithNvidia(song: Song) {
+        if (isVaultSong(song)) return
         runEnrichment(song, R.string.dj_session_enrich_working) {
             val suggestion = withContext(Dispatchers.IO) {
                 nvidiaAiAssistant.suggest(
@@ -1171,6 +1241,7 @@ class DjSessionActivity : AppCompatActivity() {
         mood: String? = null,
         year: Int? = null
     ) {
+        if (VaultSong.isVaultId(songId)) return
         val previous = audioFeatures[songId] ?: DjIaEngine.MixAudioFeatures()
         audioFeatures = audioFeatures + (
             songId to previous.copy(
@@ -1277,9 +1348,13 @@ class DjSessionActivity : AppCompatActivity() {
             }
             DjVoiceCommands.Command.NowPlaying -> {
                 val song = MusicPlayerRemote.currentSong
+                val authorization = authorizeAssistant(DjAction.NOW_PLAYING, song)
                 if (song == Song.emptySong) {
                     val none = getString(R.string.dj_session_voice_nothing_playing)
                     none to none
+                } else if (authorization == DjAuthorization.DENIED && song.isVaultContent()) {
+                    val title = getString(R.string.vault_notification_title)
+                    title to "Suena contenido del baúl privado."
                 } else {
                     getString(
                         R.string.dj_session_voice_now_playing,
@@ -1289,11 +1364,23 @@ class DjSessionActivity : AppCompatActivity() {
                 }
             }
             DjVoiceCommands.Command.OpenVault -> {
+                val authorization = authorizeAssistant(
+                    DjAction.OPEN_VAULT,
+                    MusicPlayerRemote.currentSong
+                )
+                DjAssistantContextStore.update { it.copy(surface = DjSurface.VAULT) }
                 startActivity(
                     Intent(this, MainActivity::class.java)
                         .putExtra(MainActivity.OPEN_VAULT, true)
                 )
-                applied("abrir el baúl", "Abriendo el baúl.")
+                applied(
+                    "abrir el baúl",
+                    if (authorization == DjAuthorization.CONFIRMATION_REQUIRED) {
+                        "Abriré la pantalla de bloqueo del baúl."
+                    } else {
+                        "Abriendo el baúl."
+                    }
+                )
             }
             DjVoiceCommands.Command.MoreEnergy -> {
                 currentRules = DjIaEngine.applyLiveCommand(currentRules, "más energía")
@@ -1325,10 +1412,11 @@ class DjSessionActivity : AppCompatActivity() {
             val direct = withContext(Dispatchers.IO) {
                 runCatching { songRepository.songs(query) }.getOrDefault(emptyList())
             }
-            val matches = if (direct.isNotEmpty()) direct else librarySongs.filter {
+            val vaultUnlocked = DjAssistantContextStore.snapshot().vaultUnlocked
+            val matches = (if (direct.isNotEmpty()) direct else librarySongs.filter {
                 it.title.contains(query, ignoreCase = true) ||
                     it.artistName.contains(query, ignoreCase = true)
-            }
+            }).filterNot { it.isVaultContent() && !vaultUnlocked }
             if (matches.isEmpty()) {
                 binding.tvAnalysisStatus.text =
                     getString(R.string.dj_session_voice_not_found, query)
@@ -1424,6 +1512,7 @@ class DjSessionActivity : AppCompatActivity() {
         year: Int? = null,
         genre: String? = null
     ) {
+        if (isVaultSong(song)) return
         recordActivity(AppActivityKind.METADATA_SUGGESTION_READY)
         val suggestion = listOfNotNull(title, artist, album, year?.toString(), genre).isNotEmpty()
         MaterialAlertDialogBuilder(this)
@@ -1488,8 +1577,9 @@ class DjSessionActivity : AppCompatActivity() {
             var unreadable = 0
             val songs = withContext(Dispatchers.IO) {
                 if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
-                librarySongs.filter {
-                    !VaultCryptoStore.isVaultFile(applicationContext, File(it.data))
+                librarySongs.filterNot {
+                    it.isVaultContent() ||
+                        VaultCryptoStore.isVaultFile(applicationContext, File(it.data))
                 }
             }
 
@@ -1577,6 +1667,7 @@ class DjSessionActivity : AppCompatActivity() {
         year: Int? = null,
         genre: String? = null
     ) {
+        if (isVaultSong(song)) return
         val intent = Intent(this, SongTagEditorActivity::class.java)
             .putExtra(AbsTagEditorActivity.EXTRA_ID, song.id)
         title?.let { intent.putExtra(SongTagEditorActivity.EXTRA_SUGGESTED_TITLE, it) }
@@ -1589,9 +1680,12 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun isVaultSong(song: Song): Boolean {
-        if (!VaultCryptoStore.isVaultFile(applicationContext, File(song.data))) return false
-        binding.tvAnalysisStatus.text = getString(R.string.dj_session_vault_blocked)
-        return true
+        val isVault = song.isVaultContent() ||
+            VaultCryptoStore.isVaultFile(applicationContext, File(song.data))
+        if (isVault) {
+            binding.tvAnalysisStatus.text = getString(R.string.dj_session_vault_blocked)
+        }
+        return isVault
     }
 
     private fun analyzeAudioTags() {
@@ -1603,7 +1697,10 @@ class DjSessionActivity : AppCompatActivity() {
             try {
                 val songs = withContext(Dispatchers.IO) {
                     if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
-                    librarySongs
+                    librarySongs.filterNot {
+                        it.isVaultContent() ||
+                            VaultCryptoStore.isVaultFile(applicationContext, File(it.data))
+                    }
                 }
                 val result = withContext(Dispatchers.IO) {
                     val pending = mutableListOf<DjAudioFeaturesEntity>()
@@ -1761,6 +1858,13 @@ class DjSessionActivity : AppCompatActivity() {
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         textToSpeech = null
+        DjAssistantContextStore.update {
+            it.copy(
+                surface = DjSurface.HOME,
+                currentTrack = null,
+                audioUploadAuthorized = false
+            )
+        }
         super.onDestroy()
     }
 
