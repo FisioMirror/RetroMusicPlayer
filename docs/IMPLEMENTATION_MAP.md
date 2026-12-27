@@ -143,7 +143,7 @@
 | F4 | Acceso oculto | 3 toques (modo privado stats) + long-press (baúl) (hecho) | — | ✅ · 🟢 |
 | F5 | Stats separadas | `includeVault` (hecho) | — | ✅ · 🟢 |
 | F6 | Backup/export | Export cifrado | Riesgo al desinstalar; documentar | 💡 · 🟡 |
-| N12 | Fugas del baúl en superficies externas | `VaultPresentationPolicy` + `Song.isVaultContent()` + presentación genérica | MediaService, Android Auto, notificaciones, lockscreen, Drive Mode, widgets, recents, letras, Glide, menús y ficha técnica usan presentación sanitizada o bloqueo; historial/play count/salud excluyen IDs sintéticos. Caché/logs y validación en dispositivo siguen pendientes | 🚧 · 🔴 |
+| N12 | Fugas del baúl en superficies externas | `VaultPresentationPolicy` + `Song.isVaultContent()` + presentación genérica | MediaService, Android Auto, notificaciones, lockscreen, Drive Mode, widgets, recents, letras, Glide, menús y ficha técnica usan presentación sanitizada o bloqueo; historial/play count/salud excluyen IDs sintéticos. Se agregaron filtros de baúl en duplicados/clusters, purga de cachés con rutas privadas, guards canónicos en editors/writer y logs sin rutas. Caché/logs de terceros y validación en dispositivo siguen pendientes | 🚧 · 🔴 |
 
 ---
 

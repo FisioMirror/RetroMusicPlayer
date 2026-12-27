@@ -126,7 +126,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
                         true
                     } ?: false
                 } catch (e: Exception) {
-                    Log.e(TAG, "SAF: no se pudo copiar al Uri $uri", e)
+                    Log.e(TAG, "SAF: no se pudo copiar el archivo (${e.javaClass.simpleName})")
                     false
                 }
                 copiedAll = copiedAll && copied
@@ -174,6 +174,14 @@ class BatchTagEditorActivity : AppCompatActivity() {
 
         if (songPaths.isEmpty()) {
             showToast(R.string.batch_tag_empty, Toast.LENGTH_SHORT)
+            finish()
+            return
+        }
+        if (songPaths.any { path ->
+                path.isNotBlank() && VaultCryptoStore.isVaultPath(this, path)
+            }
+        ) {
+            showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
             finish()
             return
         }
@@ -274,7 +282,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
             val writeSucceeded = withContext(Dispatchers.IO) {
                 var allSucceeded = true
                 for ((path, pair) in changes) {
-                    if (path.isBlank() || VaultCryptoStore.isVaultFile(this@BatchTagEditorActivity, File(path))) {
+                    if (path.isBlank() || VaultCryptoStore.isVaultPath(this@BatchTagEditorActivity, path)) {
                         allSucceeded = false
                         continue
                     }
@@ -635,6 +643,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
 
     /** Resuelve el Uri de MediaStore de un path (primero el que vino del lote, si no consulta). */
     private fun resolveUri(path: String): Uri? {
+        if (path.isBlank() || VaultCryptoStore.isVaultPath(this, path)) return null
         pathToUri[path]?.let { return it }
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val projection = arrayOf(MediaStore.Audio.Media._ID)
@@ -653,7 +662,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
                 } else null
             }
         } catch (e: Exception) {
-            Log.e(TAG, "No se pudo resolver el Uri de $path", e)
+            Log.e(TAG, "No se pudo resolver el Uri del audio (${e.javaClass.simpleName})")
             null
         }
     }
@@ -798,9 +807,9 @@ class BatchTagEditorActivity : AppCompatActivity() {
     private suspend fun createPersistentUndo(paths: List<String>): List<TagSnapshot>? =
         withContext(Dispatchers.IO) {
             val safePaths = paths.filter { path ->
-                path.isNotBlank() && !VaultCryptoStore.isVaultFile(
+                path.isNotBlank() && !VaultCryptoStore.isVaultPath(
                     this@BatchTagEditorActivity,
-                    File(path)
+                    path
                 )
             }
             if (safePaths.isEmpty()) return@withContext emptyList()
@@ -831,7 +840,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
                 return@launch
             }
             val safeSnapshots = snapshots.filterNot { snapshot ->
-                VaultCryptoStore.isVaultFile(this@BatchTagEditorActivity, File(snapshot.path))
+                VaultCryptoStore.isVaultPath(this@BatchTagEditorActivity, snapshot.path)
             }
             if (safeSnapshots.isEmpty()) {
                 showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
@@ -839,7 +848,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
             }
             val result = withContext(Dispatchers.IO) {
                 val remaining = snapshots.filter { snapshot ->
-                    VaultCryptoStore.isVaultFile(this@BatchTagEditorActivity, File(snapshot.path))
+                    VaultCryptoStore.isVaultPath(this@BatchTagEditorActivity, snapshot.path)
                 }.toMutableList()
                 var restored = 0
                 for (snapshot in safeSnapshots) {
@@ -892,7 +901,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
     private fun writePersistentUndoViaSaf(snapshots: List<TagSnapshot>) {
         lifecycleScope.launch {
             val safeSnapshots = snapshots.filterNot { snapshot ->
-                VaultCryptoStore.isVaultFile(this@BatchTagEditorActivity, File(snapshot.path))
+                VaultCryptoStore.isVaultPath(this@BatchTagEditorActivity, snapshot.path)
             }
             if (safeSnapshots.isEmpty()) {
                 showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
@@ -962,6 +971,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
 
     /** Lee los tags actuales de un archivo. */
     private fun readTags(path: String): Map<JaudioFieldKey, String> {
+        if (path.isBlank() || VaultCryptoStore.isVaultPath(this, path)) return emptyMap()
         return try {
             val tag = AudioFileIO.read(File(path)).tagOrCreateAndSetDefault
             batchTagFields.mapNotNull { field ->
@@ -970,12 +980,12 @@ class BatchTagEditorActivity : AppCompatActivity() {
                 } catch (_: KeyNotFoundException) {
                     null
                 } catch (e: Exception) {
-                    Log.e(TAG, "Could not read tag field $field from $path", e)
+                    Log.e(TAG, "Could not read tag field (${e.javaClass.simpleName})")
                     null
                 }
             }.toMap()
         } catch (e: Exception) {
-            Log.e(TAG, "Could not read tags from $path", e)
+            Log.e(TAG, "Could not read tags (${e.javaClass.simpleName})")
             emptyMap()
         }
     }
@@ -1012,7 +1022,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
         var omitidas = 0
         for ((path, cambios) in entries) {
             if (path.isBlank()) continue
-            if (VaultCryptoStore.isVaultFile(this, File(path))) {
+            if (VaultCryptoStore.isVaultPath(this, path)) {
                 omitidas++
                 continue
             }

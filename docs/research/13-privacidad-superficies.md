@@ -24,6 +24,8 @@ Este permiso no se confunde con los modos visuales `DISCREET`, `BALANCED` y `COM
 - `MusicService`, `SongPlayCountHelper`, `TopPlayedRepository` y `LibraryHealthAnalyzer` excluyen contenido privado de historial, play count, cursores y análisis; los logs de salud ya no incluyen título ni mensaje de excepción.
 - `DjAssistantContextStore` mantiene sólo datos genéricos para pistas del baúl y reinicia superficie, pista y autorización al cerrar pantallas; `VaultPickerFragment` pierde el estado desbloqueado al salir. `MusicService` actualiza la pista actual y `MetadataRepository` ofrece overloads por `Song` que devuelven `null` para el baúl antes de caché o red.
 - La importación asistida del baúl no hace llamadas de red ni exporta metadatos: calcula hashes localmente, conserva los originales y exige confirmación antes de copiar a baúl o biblioteca. La detección de duplicados de MediaStore sólo compara contenido local y no publica información del baúl.
+- `DuplicateScanRepository` excluye `VaultSong`/IDs sintéticos del escaneo, clusters y reconstrucción de grupos; descarta la caché de huellas si contiene rutas canónicas del baúl, incluso con blobs eliminados. `VaultCryptoStore.isVaultPath` permite detectar esas rutas sin exigir que el archivo exista.
+- Los editors individual y por lotes bloquean rutas del baúl antes de leer tags o resolver URIs; `TagWriter` ya no escribe rutas, URIs ni trazas de excepciones en logs.
 
 ## Superficies que siguen pendientes
 

@@ -472,7 +472,7 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
     protected fun isVaultEditor(): Boolean {
         if (VaultSong.isVaultId(id)) return true
         val path = currentSongPath() ?: return false
-        return path.isNotBlank() && VaultCryptoStore.isVaultFile(this, File(path))
+        return path.isNotBlank() && VaultCryptoStore.isVaultPath(this, path)
     }
 
     protected fun searchWebFor(vararg keys: String) {
@@ -544,7 +544,7 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
         for (i in paths.indices) {
             val path = paths[i] ?: continue
             if (path.isBlank()) continue
-            if (VaultCryptoStore.isVaultFile(this, File(path))) {
+            if (VaultCryptoStore.isVaultPath(this, path)) {
                 omitidas++
                 continue
             }
@@ -862,6 +862,7 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
     private var audioFilePath: String? = null
 
     private fun getAudioFile(path: String): AudioFile {
+        if (path.isBlank() || VaultCryptoStore.isVaultPath(this, path)) return AudioFile()
         return try {
             // Cache por path: antes se guardaba una única instancia y, al abrir otra
             // canción en la misma Activity (o tras escribir), devolvía datos viejos.
@@ -871,7 +872,7 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
             }
             audioFile!!
         } catch (e: Exception) {
-            Log.e(TAG, "Could not read audio file $path", e)
+            Log.e(TAG, "Could not read audio file (${e.javaClass.simpleName})")
             AudioFile()
         }
     }

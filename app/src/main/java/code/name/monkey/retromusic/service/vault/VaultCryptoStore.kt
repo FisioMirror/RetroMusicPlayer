@@ -60,6 +60,16 @@ object VaultCryptoStore : VaultCipher {
         return isInsideVault(context, file)
     }
 
+    /** Detecta rutas del baúl aunque el archivo ya no exista, para purgar cachés y bloquear lecturas. */
+    fun isVaultPath(context: Context, path: String?): Boolean {
+        if (path.isNullOrBlank()) return false
+        return try {
+            isInsideVault(context, File(path))
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     private fun isInsideVault(context: Context, file: File): Boolean {
         val root = vaultDirectory(context).canonicalFile
         val candidate = file.canonicalFile

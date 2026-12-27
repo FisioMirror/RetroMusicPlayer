@@ -53,7 +53,7 @@ class TagWriter {
          */
         private fun isVaultFile(context: Context, path: String?): Boolean {
             if (path.isNullOrBlank()) return false
-            return VaultCryptoStore.isVaultFile(context, File(path))
+            return VaultCryptoStore.isVaultPath(context, path)
         }
 
         /**
@@ -80,7 +80,7 @@ class TagWriter {
                     audioFile.commit()
                     true
                 } catch (e: Exception) {
-                    Log.e("TagWriter", "No se pudieron escribir campos de tag en $path", e)
+                    Log.e("TagWriter", "No se pudieron escribir campos de tag (${e.javaClass.simpleName})")
                     false
                 }
             }
@@ -209,22 +209,22 @@ class TagWriter {
                         }
                         audioFile.commit()
                     } catch (e: CannotReadException) {
-                        Log.e("TagWriter", "Could not read audio file $filePath", e)
+                        Log.e("TagWriter", "Could not read audio file (${e.javaClass.simpleName})")
                         writeSucceeded = false
                     } catch (e: IOException) {
-                        Log.e("TagWriter", "Could not access audio file $filePath", e)
+                        Log.e("TagWriter", "Could not access audio file (${e.javaClass.simpleName})")
                         writeSucceeded = false
                     } catch (e: CannotWriteException) {
-                        Log.e("TagWriter", "Could not write audio file $filePath", e)
+                        Log.e("TagWriter", "Could not write audio file (${e.javaClass.simpleName})")
                         writeSucceeded = false
                     } catch (e: TagException) {
-                        Log.e("TagWriter", "Could not update tags in $filePath", e)
+                        Log.e("TagWriter", "Could not update tags (${e.javaClass.simpleName})")
                         writeSucceeded = false
                     } catch (e: ReadOnlyFileException) {
-                        Log.e("TagWriter", "Audio file is read-only: $filePath", e)
+                        Log.e("TagWriter", "Audio file is read-only (${e.javaClass.simpleName})")
                         writeSucceeded = false
                     } catch (e: InvalidAudioFrameException) {
-                        Log.e("TagWriter", "Audio file has invalid frames: $filePath", e)
+                        Log.e("TagWriter", "Audio file has invalid frames (${e.javaClass.simpleName})")
                         writeSucceeded = false
                     }
                 }
@@ -261,7 +261,7 @@ class TagWriter {
                         )
                         artwork = AndroidArtwork.createArtworkFromFile(albumArtFile)
                     } catch (e: IOException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                     }
                 }
 
@@ -292,7 +292,7 @@ class TagWriter {
                             false
                         }
                         if (!copied) {
-                            Log.e("TagWriter", "Could not copy audio file for SAF-safe tag write: $filePath")
+                            Log.e("TagWriter", "Could not copy audio file for SAF-safe tag write")
                             continue
                         }
                         cacheFiles.add(cacheFile)
@@ -326,7 +326,7 @@ class TagWriter {
                                     }
                                     return@withContext listOf<File>()
                                 } catch (e: Exception) {
-                                    e.printStackTrace()
+                                    Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                                 }
                             }
                         }
@@ -371,17 +371,17 @@ class TagWriter {
                         }
                         audioFile.commit()
                     } catch (e: CannotReadException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                     } catch (e: IOException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                     } catch (e: CannotWriteException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                     } catch (e: TagException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                     } catch (e: ReadOnlyFileException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                     } catch (e: InvalidAudioFrameException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                     }
                 }
                 if (!replacedArtwork) {
