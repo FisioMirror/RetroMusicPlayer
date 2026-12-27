@@ -199,6 +199,8 @@ private val mainModule = module {
 private val dataModule = module {
     single { AppActivityRepository(androidContext()) }
 
+    single { PendingTagQueueRepository(androidContext()) }
+
     single {
         RealRepository(
             get(),

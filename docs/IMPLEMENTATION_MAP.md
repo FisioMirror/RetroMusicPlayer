@@ -74,7 +74,7 @@
 | C2 | **IA (género/mood/instrumentos)** | **MediaPipe Tasks Audio** `com.google.mediapipe:tasks-audio:1.5.0` + YAMNet `yamnet.tflite` (~4 MB, 521 clases AudioSet). Modelo **descargable** (`AudioModelDownloader` → `filesDir/models/`, SHA-256 verificado; no va en el APK) | **Implementado**: `AudioTagService` + `YamnetLabelMap` + botón «Analizar audio con IA» en el editor y descarga en Ajustes → DJ IA; minSdk 28 (degrada con aviso en <28) | ✅ · 🔴 |
 | C3 | Reconocimiento del entorno | `AudioRecord` (mic) o `AudioPlaybackCapture` (API 29+) | Botón "reconocer" que graba ~10s; permiso `RECORD_AUDIO`; opt-in | 💡 · 🔴 |
 | C4 | Dedup por huella | Chromaprint (C1) + **distancia Hamming** entre fingerprints (`FingerprintDecoder`, umbral 0.30) | **Implementado**: `DuplicateScanRepository` + `DuplicateScanActivity` (menú ⋮), cancelación cooperativa; nunca borra ni mueve (Regla 9) | ✅ · 🟡 |
-| C5 | Archivos sin metadata | Flujo C1→AcoustID→MB para "no match" | **Parcial**: aviso de «sin coincidencias» en el editor; falta la pantalla/cola de "sin identificar" y reintento con IA (C2) | 🚧 · 🟡 |
+| C5 | Archivos sin metadata | Flujo C1→AcoustID→MB para "no match" | **Implementado**: `AudioIdentifyActivity` encola los "sin coincidencia" en `PendingTagQueueRepository` (JSON atómico, tope 500), muestra la bandeja persistente y abre el editor; mantener presionada quita con confirmación. Falta reintento automático con IA (C2) | 🚧 · 🟡 |
 | C6 | Artista erróneo | AcoustID identifica por huella; discrepancia de artista solo si coincide título y score ≥85% | Sugerir artista alternativo en el editor y esperar confirmación; análisis completo de biblioteca sigue pendiente | 🚧 · 🟡 |
 
 **Dependencias C (a agregar):**

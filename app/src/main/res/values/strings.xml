@@ -814,6 +814,14 @@
     <string name="identify_match_line">%1$s — %2$s · %3$d%%</string>
     <string name="identify_no_matches_scan">No hay canciones con metadatos incompletos.</string>
     <string name="identify_from_file">Archivo seleccionado</string>
+    <string name="identify_pending_tags">Pendientes de etiquetas</string>
+    <string name="identify_pending_count">%1$d pendientes de etiquetas</string>
+    <string name="identify_pending_empty">No hay canciones pendientes de etiquetas.</string>
+    <string name="identify_pending_detail">Pendiente · %1$s</string>
+    <string name="identify_pending_remove_title">Quitar de pendientes</string>
+    <string name="identify_pending_remove_confirm">¿Quitar \"%1$s\" de la cola de etiquetas pendientes?</string>
+    <string name="identify_pending_removed">Canción quitada de pendientes.</string>
+    <string name="identify_pending_error">No se pudo leer la cola de pendientes.</string>
 
     <!-- DJ IA — eje del copiloto: pack LLM descargable, determinista como fallback -->
     <string name="dj_ia_settings_title">DJ IA</string>

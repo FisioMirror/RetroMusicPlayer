@@ -31,12 +31,16 @@ import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.repository.IdentifyRepository
 import code.name.monkey.retromusic.repository.IdentifyResult
+import code.name.monkey.retromusic.repository.PendingTagItem
+import code.name.monkey.retromusic.repository.PendingTagQueueRepository
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.service.tagflow.PreviewPlayer
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.tagflow.pickPreview
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
@@ -56,9 +60,11 @@ class AudioIdentifyActivity : AppCompatActivity() {
     private val identifyKeys by inject<IdentifyKeyProvider>()
     private val songRepository by inject<SongRepository>()
     private val covers by inject<CoverArtService>()
+    private val pendingTags by inject<PendingTagQueueRepository>()
     private val adapter = IdentifyResultAdapter(
         onOpen = { result -> result.songId?.let { openTagEditor(it) } },
-        onPreview = { result -> previewTrack(result.title, result.artist) }
+        onPreview = { result -> previewTrack(result.title, result.artist) },
+        onDismiss = { result -> confirmRemovePending(result) }
     )
     private var scanJob: Job? = null
 
@@ -86,6 +92,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
                 startActivity(ArtistMismatchActivity.newIntent(this))
             }
         }
+        binding.btnPendingTags.setOnClickListener { showPendingQueue() }
         binding.btnCancelScan.setOnClickListener {
             scanJob?.cancel()
             binding.btnCancelScan.isEnabled = false
@@ -94,6 +101,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
         }
         binding.toolbar.setNavigationOnClickListener { finish() }
         updateStatus()
+        updatePendingButton()
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
@@ -201,19 +209,28 @@ class AudioIdentifyActivity : AppCompatActivity() {
 
     private fun startMissingMetadataScan() {
         if (!ensureKeysConfigured()) return
-        val candidates = songRepository.songs()
-            .filter(::isMissingMetadata)
-            .take(MAX_SCAN_SONGS)
-        if (candidates.isEmpty()) {
-            adapter.submit(emptyList())
-            binding.tvStatus.text = getString(R.string.identify_no_matches_scan)
-            return
-        }
 
         adapter.submit(emptyList())
         binding.btnCancelScan.isEnabled = true
         binding.btnScanMissing.isEnabled = false
         scanJob = lifecycleScope.launch(Dispatchers.IO) {
+            val candidates = songRepository.songs()
+                .filter(::isMissingMetadata)
+                .filterNot { song ->
+                    runCatching {
+                        VaultCryptoStore.isVaultFile(this@AudioIdentifyActivity, File(song.data))
+                    }.getOrDefault(false)
+                }
+                .take(MAX_SCAN_SONGS)
+            if (candidates.isEmpty()) {
+                withContext(Dispatchers.Main) {
+                    binding.btnCancelScan.isEnabled = false
+                    binding.btnScanMissing.isEnabled = true
+                    binding.tvStatus.text = getString(R.string.identify_no_matches_scan)
+                }
+                return@launch
+            }
+
             var matched = 0
             var unmatched = 0
             val items = mutableListOf<IdentifyListItem>()
@@ -226,29 +243,40 @@ class AudioIdentifyActivity : AppCompatActivity() {
                         candidates.size
                     )
                 }
-                val result = identifyRepository.identify(File(song.data))
-                if (result.ok && result.track != null) {
+                val result = try {
+                    identifyRepository.identify(File(song.data))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+                val track = result?.track
+                if (result?.ok == true && track != null) {
                     matched++
+                    pendingTags.remove(song.id)
                     items += IdentifyListItem(
                         songId = song.id,
-                        title = "${result.track.title ?: "?"} — ${result.track.artist ?: "?"}",
+                        title = "${track.title ?: "?"} — ${track.artist ?: "?"}",
                         detail = getString(
                             R.string.identify_match_line,
-                            result.track.album ?: "?",
-                            result.track.genre ?: "?",
-                            result.track.score.toInt()
+                            track.album ?: "?",
+                            track.genre ?: "?",
+                            track.score.toInt()
                         ),
-                        artist = result.track.artist,
+                        artist = track.artist,
                         matched = true
                     )
                 } else {
                     unmatched++
+                    val error = result?.error ?: getString(R.string.identify_no_match)
+                    pendingTags.enqueue(PendingTagItem.from(song, error))
                     items += IdentifyListItem(
                         songId = song.id,
                         title = song.title,
-                        detail = result.error ?: getString(R.string.identify_no_match),
+                        detail = error,
                         artist = song.artistName,
-                        matched = false
+                        matched = false,
+                        pending = true
                     )
                 }
                 withContext(Dispatchers.Main) { adapter.submit(items.toList()) }
@@ -261,6 +289,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
                 } else {
                     getString(R.string.identify_cancelled)
                 }
+                updatePendingButton()
             }
         }
     }
@@ -322,6 +351,65 @@ class AudioIdentifyActivity : AppCompatActivity() {
         }
     }
 
+    /** Muestra la cola persistente; tocar una fila abre el editor y mantener presionada permite quitarla. */
+    private fun showPendingQueue() {
+        lifecycleScope.launch {
+            try {
+                val items = withContext(Dispatchers.IO) { pendingTags.snapshot() }
+                if (items.isEmpty()) {
+                    adapter.submit(emptyList())
+                    binding.tvStatus.text = getString(R.string.identify_pending_empty)
+                } else {
+                    adapter.submit(
+                        items.map { item ->
+                            IdentifyListItem(
+                                songId = item.songId,
+                                title = item.title,
+                                detail = getString(
+                                    R.string.identify_pending_detail,
+                                    item.lastError ?: getString(R.string.identify_no_match)
+                                ),
+                                artist = item.artist,
+                                matched = false,
+                                pending = true
+                            )
+                        }
+                    )
+                    binding.tvStatus.text = getString(R.string.identify_pending_count, items.size)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                binding.tvStatus.text = getString(R.string.identify_pending_error)
+            }
+        }
+    }
+
+    private fun confirmRemovePending(item: IdentifyListItem) {
+        val songId = item.songId ?: return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.identify_pending_remove_title)
+            .setMessage(getString(R.string.identify_pending_remove_confirm, item.title))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) { pendingTags.remove(songId) }
+                    showToast(R.string.identify_pending_removed, Toast.LENGTH_SHORT)
+                    showPendingQueue()
+                    updatePendingButton()
+                }
+            }
+            .show()
+            .colorButtons()
+    }
+
+    private fun updatePendingButton() {
+        lifecycleScope.launch {
+            val count = withContext(Dispatchers.IO) { pendingTags.count() }
+            binding.btnPendingTags.text = getString(R.string.identify_pending_count, count)
+        }
+    }
+
     private fun updateStatus() {
         if (identifyKeys.appKey.isBlank()) {
             binding.tvStatus.text = getString(R.string.identify_not_configured)
@@ -344,12 +432,14 @@ private data class IdentifyListItem(
     val title: String,
     val detail: String,
     val artist: String?,
-    val matched: Boolean
+    val matched: Boolean,
+    val pending: Boolean = false
 )
 
 private class IdentifyResultAdapter(
     private val onOpen: (IdentifyListItem) -> Unit,
-    private val onPreview: (IdentifyListItem) -> Unit
+    private val onPreview: (IdentifyListItem) -> Unit,
+    private val onDismiss: (IdentifyListItem) -> Unit
 ) : RecyclerView.Adapter<IdentifyResultAdapter.ViewHolder>() {
 
     private val items = mutableListOf<IdentifyListItem>()
@@ -376,6 +466,14 @@ private class IdentifyResultAdapter(
         holder.itemView.isEnabled = item.songId != null
         holder.itemView.setOnClickListener {
             if (item.songId != null) onOpen(item)
+        }
+        holder.itemView.setOnLongClickListener {
+            if (item.pending && item.songId != null) {
+                onDismiss(item)
+                true
+            } else {
+                false
+            }
         }
         holder.btnPreview.setOnClickListener { onPreview(item) }
     }
