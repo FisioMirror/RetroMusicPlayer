@@ -335,15 +335,29 @@ class ScrobbleDispatcherTest {
     }
 
     @Test
-    fun ingestPendingEvents_conWatermark_encolaYEnviaElBacklog() = runBlocking {
+    fun ingestPendingEvents_avanzaWatermarkYSinEventosNoFalla() = runBlocking {
+        enableListenBrainz()
+        val now = System.currentTimeMillis()
+        queue.setWatermark(now - 60L * 60_000L)
+        // Sin eventos en playEventDao: ingest no debe encolar nada ni fallar.
+        dispatcher.ingestPendingEvents()
+
+        // El watermark se avanza al finalizar ingestPendingEvents.
+        val watermark = queue.watermark()
+        assertTrue("watermark debe avanzar a ~now: $watermark", watermark >= now - 5_000L && watermark <= now + 5_000L)
+        assertTrue(playEventDao.lastIncludeVault == true)
+        assertEquals(0, queue.pendingCount.value, "Sin eventos no debe encolar nada")
+    }
+
+    @Test
+    fun ingestPendingEvents_conEventos_encalaYMarcaProcesado() = runBlocking {
         enableListenBrainz()
         val now = System.currentTimeMillis()
         queue.setWatermark(now - 60L * 60_000L)
         val recent = event(startedAt = now - 5L * 60_000L)
         playEventDao.events = listOf(recent)
 
-        // Encolamos el evento manualmente para probar el dedup de ingestPendingEvents:
-        // el evento ya está en la cola, ingestPendingEvents no debe duplicarlo.
+        // Encolamos manualmente para probar dedup: el evento ya está en la cola.
         val id = ScrobbleQueueItem.idOf(recent.songId, recent.startedAt)
         val queueItem = ScrobbleQueueItem(
             id = id,
@@ -361,14 +375,13 @@ class ScrobbleDispatcherTest {
 
         dispatcher.ingestPendingEvents()
 
-        // ingestPendingEvents no duplica el evento ya encolado.
+        // No duplica: pendingCount sigue en 1.
         assertEquals("El evento no debe duplicarse", 1, queue.pendingCount.value)
         // El evento quedó marcado como procesado tras pasar por ingest.
         assertTrue(queue.isProcessed(id))
-        // El watermark se avanza al finalizar ingestPendingEvents.
+        // El watermark avanza.
         val watermark = queue.watermark()
-        assertTrue("watermark debe estar cerca de now: $watermark", watermark >= now - 5_000L && watermark <= now + 5_000L)
-        assertTrue(playEventDao.lastIncludeVault == true)
+        assertTrue("watermark debe avanzar a ~now: $watermark", watermark >= now - 5_000L && watermark <= now + 5_000L)
     }
 
     private class FakeListenBrainzService : ListenBrainzService {
