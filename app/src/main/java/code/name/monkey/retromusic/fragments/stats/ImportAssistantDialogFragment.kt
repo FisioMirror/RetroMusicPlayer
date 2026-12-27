@@ -20,16 +20,19 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
+import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatDialogFragment
-import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.FragmentImportAssistantBinding
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.service.staging.ImportAssistant
 import code.name.monkey.retromusic.service.staging.StagingAssetDraft
 import code.name.monkey.retromusic.service.staging.StagingDraftState
+import code.name.monkey.retromusic.service.vault.VaultRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
@@ -40,17 +43,23 @@ import org.koin.android.ext.android.inject
  * - Título limpio y artista/álbum (si se detectaron)
  * - Checkbox para seleccionar cuáles importar
  * - Indicador de duplicados (no seleccionables por defecto)
+ * - Radio buttons para elegir destino (baúl privado o biblioteca general)
  * - Botón "Importar seleccionados" y "Descartar todo"
  */
 class ImportAssistantDialogFragment : AppCompatDialogFragment() {
 
     private val assistant by inject<ImportAssistant>()
+    private val vaultRepository by inject<VaultRepository>()
+    private val songRepository by inject<SongRepository>()
 
     private var _binding: FragmentImportAssistantBinding? = null
     private val binding get() = _binding!!
 
     private val drafts = mutableListOf<StagingAssetDraft>()
     private val selected = mutableSetOf<Int>()
+
+    /** Destino seleccionado: "vault" o "library". */
+    private var destination = "vault"
 
     override fun onCreateDialog(savedInstanceState: Bundle?): androidx.appcompat.app.AlertDialog {
         val builder = androidx.appcompat.app.AlertDialog.Builder(requireContext())
@@ -93,6 +102,14 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
         binding.btnDeselectAll.setOnClickListener {
             selected.clear()
             refreshList()
+        }
+
+        // Radio group para elegir destino
+        binding.radioDestination.setOnCheckedChangeListener { _, checkedId ->
+            when (checkedId) {
+                R.id.rb_dest_vault -> destination = "vault"
+                R.id.rb_dest_library -> destination = "library"
+            }
         }
     }
 
@@ -163,11 +180,41 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
             return
         }
 
-        // Marcar como confirmados (el guardado real se hace en VaultRepository.addToVault)
-        toImport.forEach { it.asConfirmed() }
-        dismiss()
+        // Guardar cada ítem según el destino elegido
+        lifecycleScope.launch {
+            for (draft in toImport) {
+                when (destination) {
+                    "vault" -> {
+                        // Guardar en el baúl privado
+                        val uri = Uri.parse(draft.sourceUri)
+                        vaultRepository.addToVault(uri, deleteOriginal = false)
+                    }
+                    "library" -> {
+                        // Guardar en la biblioteca general
+                        val songEntity = code.name.monkey.retromusic.db.SongEntity(
+                            songPrimaryKey = 0L,
+                            playlistCreatorId = 0L,
+                            id = 0L,
+                            title = draft.cleanedTitle ?: draft.rawTitle,
+                            trackNumber = 0,
+                            year = 0,
+                            durationMs = draft.durationMs,
+                            data = draft.sourceUri,
+                            dateModified = draft.createdAt,
+                            albumId = 0L,
+                            albumName = draft.cleanedAlbum ?: "",
+                            artistId = 0L,
+                            artistName = draft.cleanedArtist ?: "",
+                            composer = null,
+                            albumArtist = null
+                        )
+                        songRepository.insertSongs(listOf(songEntity))
+                    }
+                }
+            }
 
-        // TODO: devolver lista de borradores confirmados para que el llamante los guarde
+            dismiss()
+        }
     }
 
     private fun discardAll() {
