@@ -980,6 +980,35 @@ object PreferenceUtil {
 
     /** Opt-in: tiñe los textos e íconos de los widgets con el color de acento del tema. Valor por defecto: false. */
     val widgetAccentTint get() = sharedPreferences.getBoolean(WIDGET_ACCENT_TINT, false)
+
+    // ---- E2/A2 — descartes de canciones (skip/dismiss persistido) ----
+
+    /** Ids de canciones descartadas por el usuario (JSON de Set<Long>). */
+    val dismissedSongIds: Set<Long>
+        get() {
+            val json = sharedPreferences.getString(KEY_DISMISSED_SONG_IDS, "[]")
+            return try {
+                Gson().fromJson(json, object : TypeToken<Set<Long>>() {}.type) ?: emptySet()
+            } catch (_: Exception) {
+                emptySet()
+            }
+        }
+        set(value) = sharedPreferences.edit {
+            putString(KEY_DISMISSED_SONG_IDS, Gson().toJson(value))
+        }
+
+    /** true si la canción con [songId] fue descartada por el usuario. */
+    fun isSongDismissed(songId: Long): Boolean = dismissedSongIds.contains(songId)
+
+    /** Agrega [songId] al set de descartados. */
+    fun dismissSong(songId: Long) {
+        dismissedSongIds = dismissedSongIds + songId
+    }
+
+    /** Remueve [songId] del set de descartados. */
+    fun undismissSong(songId: Long) {
+        dismissedSongIds = dismissedSongIds - songId
+    }
 }
 
 enum class CoverLyricsType {

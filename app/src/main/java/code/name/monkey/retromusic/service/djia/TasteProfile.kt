@@ -17,6 +17,7 @@
 package code.name.monkey.retromusic.service.djia
 
 import code.name.monkey.retromusic.repository.PlayEventRow
+import code.name.monkey.retromusic.util.PreferenceUtil
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -98,22 +99,24 @@ data class TasteProfile(
             nowMs: Long = System.currentTimeMillis(),
             timeZone: TimeZone = TimeZone.getDefault(),
             includeVault: Boolean = false,
-            limit: Int = DEFAULT_LIMIT
+            limit: Int = DEFAULT_LIMIT,
+            dismissedIds: Set<Long> = PreferenceUtil.dismissedSongIds
         ): TasteProfile {
             val visible = if (includeVault) events else events.filterNot { it.inVault }
-            if (visible.isEmpty()) {
+            val notDismissed = visible.filterNot { dismissedIds.contains(it.songId) }
+            if (notDismissed.isEmpty()) {
                 return TasteProfile()
             }
 
-            val completedEvents = visible.count { it.completed }
-            val skippedEvents = visible.count { it.skipped }
-            val quickSkippedEvents = visible.count { it.skipped && it.msPlayed < QUICK_SKIP_MS }
+            val completedEvents = notDismissed.count { it.completed }
+            val skippedEvents = notDismissed.count { it.skipped }
+            val quickSkippedEvents = notDismissed.count { it.skipped && it.msPlayed < QUICK_SKIP_MS }
 
             val artistWeights = LinkedHashMap<String, Pair<String, Float>>()
             val genreWeights = LinkedHashMap<String, Pair<String, Float>>()
             val dayParts = DayPart.entries.associateWith { 0f }.toMutableMap()
 
-            for (event in visible) {
+            for (event in notDismissed) {
                 val weight = weightOf(event)
 
                 val artistName = event.artist.trim()
@@ -147,7 +150,7 @@ data class TasteProfile(
                 .maxByOrNull { it.value }
                 ?.key
 
-            val dayNumbers = visible
+            val dayNumbers = notDismissed
                 .map { dayNumber(it.startedAt, timeZone) }
                 .distinct()
                 .sorted()
@@ -156,7 +159,7 @@ data class TasteProfile(
             val currentStreakDays = currentStreak(dayNumbers, dayNumber(nowMs, timeZone))
 
             return TasteProfile(
-                totalEvents = visible.size,
+                totalEvents = notDismissed.size,
                 completedEvents = completedEvents,
                 skippedEvents = skippedEvents,
                 quickSkippedEvents = quickSkippedEvents,

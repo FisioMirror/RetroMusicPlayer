@@ -176,6 +176,9 @@ const val DJ_IA_LOW_RAM = "dj_ia_low_ram"
 const val DJ_A1_ADAPTIVE_CROSSFADE = "dj_a1_adaptive_crossfade"
 const val WIDGET_ACCENT_TINT = "widget_accent_tint"
 
+// E2/A2 — descartes de canciones (skip/dismiss persistido).
+const val KEY_DISMISSED_SONG_IDS = "dismissed_song_ids"
+
 // DJ-D4 — Modo Cápsula (opción C: JSON mínimo local, sin nube, sin ZIP).
 const val RENAME_LAST_PATTERN = "rename_last_pattern"
 const val DJ_CAPSULA_EXPORT = "dj_capsula_export"
