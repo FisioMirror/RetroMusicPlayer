@@ -346,7 +346,7 @@ class ScrobbleDispatcherTest {
         val watermark = queue.watermark()
         assertTrue("watermark debe avanzar a ~now: $watermark", watermark >= now - 5_000L && watermark <= now + 5_000L)
         assertTrue(playEventDao.lastIncludeVault == true)
-        assertEquals(0, queue.pendingCount.value, "Sin eventos no debe encolar nada")
+        assertEquals("Sin eventos no debe encolar nada", 0, queue.pendingCount.value)
     }
 
     @Test
