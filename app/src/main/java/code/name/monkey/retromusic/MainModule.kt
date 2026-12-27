@@ -186,6 +186,7 @@ private val autoModule = module {
             get(),
             get(),
             get(),
+            get(),
             get()
         )
     }

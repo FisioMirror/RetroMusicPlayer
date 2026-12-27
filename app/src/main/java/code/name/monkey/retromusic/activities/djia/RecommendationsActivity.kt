@@ -274,10 +274,7 @@ class RecommendationsActivity : AppCompatActivity() {
                     binding.progress.visibility = View.GONE
                     binding.btnOnline.isEnabled = true
                     if (ranked.isEmpty()) {
-                        binding.recycler.visibility = View.GONE
-                        binding.empty.visibility = View.VISIBLE
-                        binding.emptyText.text = getString(R.string.dj_rec_online_empty)
-                        onlineAdapter.submit(emptyList())
+                        showLocalFallback(R.string.dj_rec_online_empty_fallback)
                     } else {
                         binding.empty.visibility = View.GONE
                         binding.recycler.visibility = View.VISIBLE
@@ -288,15 +285,16 @@ class RecommendationsActivity : AppCompatActivity() {
                 throw e
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    binding.progress.visibility = View.GONE
-                    binding.btnOnline.isEnabled = true
-                    binding.recycler.visibility = View.GONE
-                    binding.empty.visibility = View.VISIBLE
-                    binding.emptyText.text = getString(R.string.dj_rec_error)
-                    Toast.makeText(this@RecommendationsActivity, R.string.dj_rec_error, Toast.LENGTH_LONG).show()
+                    showLocalFallback(R.string.dj_rec_online_error_fallback)
                 }
             }
         }
+    }
+
+    private fun showLocalFallback(message: Int) {
+        binding.btnOnline.isEnabled = true
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        load()
     }
 
     private fun playOnlinePreview(candidate: OnlineTrackCandidate) {

@@ -108,6 +108,7 @@ import code.name.monkey.retromusic.util.PreferenceUtil.registerOnSharedPreferenc
 import code.name.monkey.retromusic.util.PreferenceUtil.unregisterOnSharedPreferenceChangedListener
 import code.name.monkey.retromusic.service.PlaybackOrigin
 import code.name.monkey.retromusic.service.VaultPlaybackOrigin
+import code.name.monkey.retromusic.service.vault.VaultPresentationPolicy
 import code.name.monkey.retromusic.service.vault.VaultSong
 import code.name.monkey.retromusic.service.vault.VaultSongMapper
 import code.name.monkey.retromusic.service.vault.playbackUri
@@ -1177,9 +1178,14 @@ class MusicService : MediaBrowserServiceCompat(),
         val song = currentSong
         if (song.id == -1L) {
             mediaSession?.setMetadata(null)
+            onCompletion()
             return
         }
-        if (song is VaultSong && !scrobbleKeys.vaultPanoScrobbleOptIn) {
+        val allowRealMetadata = VaultPresentationPolicy.allowRealMetadata(
+            song is VaultSong,
+            scrobbleKeys.vaultPanoScrobbleOptIn
+        )
+        if (!allowRealMetadata) {
             mediaSession?.setMetadata(null)
             onCompletion()
             return

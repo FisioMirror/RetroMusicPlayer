@@ -11,7 +11,8 @@
     <string name="dj_rec_error">No se pudieron cargar las recomendaciones. Intentá de nuevo.</string>
     <string name="dj_rec_online">Recomendaciones online</string>
     <string name="dj_rec_online_seed">Reproducí una canción local para usarla como semilla online.</string>
-    <string name="dj_rec_online_empty">No hay candidatos online con preview para esta semilla.</string>
+    <string name="dj_rec_online_empty_fallback">No hay previews online para esta semilla; muestro recomendaciones locales.</string>
+    <string name="dj_rec_online_error_fallback">No se pudieron cargar las opciones online; muestro recomendaciones locales.</string>
     <string name="dj_rec_preview">Preview</string>
     <string name="dj_rec_preview_unavailable">Este candidato no tiene una preview válida.</string>
     <string name="dj_rec_preview_playing">Reproduciendo preview de 30 segundos…</string>
