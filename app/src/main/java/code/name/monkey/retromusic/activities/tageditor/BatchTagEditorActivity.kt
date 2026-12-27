@@ -288,6 +288,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
         val etGenre = view.findViewById<android.widget.EditText>(R.id.et_batch_genre)
         val etYear = view.findViewById<android.widget.EditText>(R.id.et_batch_year)
         val etBpm = view.findViewById<android.widget.EditText>(R.id.et_batch_bpm)
+        val etKey = view.findViewById<android.widget.EditText>(R.id.et_batch_key)
         val etComment = view.findViewById<android.widget.EditText>(R.id.et_batch_comment)
         val customFields = listOf(
             view.findViewById<android.widget.EditText>(R.id.et_batch_custom1),
@@ -313,6 +314,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
         etGenre.setText(firstTags[JaudioFieldKey.GENRE] ?: "")
         etYear.setText(firstTags[JaudioFieldKey.YEAR] ?: "")
         etBpm.setText(firstTags[JaudioFieldKey.BPM] ?: "")
+        etKey.setText(firstTags[JaudioFieldKey.KEY] ?: "")
         etComment.setText(firstTags[JaudioFieldKey.COMMENT] ?: "")
         customFields.forEachIndexed { index, editText ->
             editText.setText(firstTags[customFieldKeys[index]] ?: "")
@@ -330,6 +332,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
                 if (etGenre.text.toString().isNotBlank()) changes[JaudioFieldKey.GENRE] = etGenre.text.toString()
                 if (etYear.text.toString().isNotBlank()) changes[JaudioFieldKey.YEAR] = etYear.text.toString()
                 if (etBpm.text.toString().isNotBlank()) changes[JaudioFieldKey.BPM] = etBpm.text.toString()
+                if (etKey.text.toString().isNotBlank()) changes[JaudioFieldKey.KEY] = etKey.text.toString()
                 if (etComment.text.toString().isNotBlank()) changes[JaudioFieldKey.COMMENT] = etComment.text.toString()
                 customFields.forEachIndexed { index, editText ->
                     val value = editText.text.toString()
@@ -614,6 +617,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
         JaudioFieldKey.GENRE -> "Género"
         JaudioFieldKey.YEAR -> "Año"
         JaudioFieldKey.BPM -> "BPM"
+        JaudioFieldKey.KEY -> "Tonalidad"
         JaudioFieldKey.COMMENT -> "Comentario"
         JaudioFieldKey.CUSTOM1 -> "Campo personalizado 1"
         JaudioFieldKey.CUSTOM2 -> "Campo personalizado 2"
@@ -653,6 +657,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
             JaudioFieldKey.GENRE,
             JaudioFieldKey.YEAR,
             JaudioFieldKey.BPM,
+            JaudioFieldKey.KEY,
             JaudioFieldKey.COMMENT,
             JaudioFieldKey.CUSTOM1,
             JaudioFieldKey.CUSTOM2,
