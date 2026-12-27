@@ -15,6 +15,7 @@
 package code.name.monkey.retromusic.fragments.settings
 
 import android.os.Bundle
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -29,6 +30,7 @@ import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.network.LastFmScrobbleService
 import code.name.monkey.retromusic.network.LastFmSigner
 import code.name.monkey.retromusic.repository.ScrobbleQueueRepository
+import code.name.monkey.retromusic.util.PanoScrobblerDetector
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import code.name.monkey.retromusic.util.VaultNotificationMode
 import kotlinx.coroutines.CoroutineScope
@@ -136,9 +138,44 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
         }
         // Devolvemos false: quien guarda el valor es el key provider, no SharedPreferences.
         preference.setOnPreferenceChangeListener { _, newValue ->
-            onToggle(newValue as Boolean)
+            val enabled = newValue as Boolean
+            onToggle(enabled)
+            // E1: si se activa el scrobbling nativo y hay riesgo de doble scrobble
+            // (Pano instalado + nativo activo), mostrar aviso una sola vez.
+            if (enabled && key in listOf(KEY_LB_ENABLED, KEY_LFM_ENABLED)) {
+                showDoubleScrobbleWarningIfNeeded()
+            }
             false
         }
+    }
+
+    /** E1 — Muestra aviso de doble scrobble si Pano está instalado y el nativo está activo,
+     *  salvo que el usuario ya haya indicado que lo sabe (avoidDoubleScrobble). */
+    private fun showDoubleScrobbleWarningIfNeeded() {
+        if (!keys.hasDoubleScrobbleRisk()) return
+        val container = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = resources.displayMetrics.density.toInt() * 16
+            setPadding(pad, pad, pad, 0)
+        }
+        val dontShowAgain = android.widget.CheckBox(requireContext()).apply {
+            text = getString(R.string.scrobble_double_avoid)
+            isChecked = false
+        }
+        container.addView(dontShowAgain)
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.scrobble_double_warning_title)
+            .setMessage(R.string.scrobble_double_warning_summary)
+            .setView(container)
+            .setNegativeButton(R.string.action_cancel) { _, _ ->
+                // No activar scrobbling: revertir
+                keys.avoidDoubleScrobble = false
+            }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                keys.avoidDoubleScrobble = dontShowAgain.isChecked
+            }
+            .show()
+            .colorButtons()
     }
 
     private fun bindVaultOptIn(
