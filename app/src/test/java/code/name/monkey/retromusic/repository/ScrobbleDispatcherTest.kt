@@ -348,7 +348,7 @@ class ScrobbleDispatcherTest {
         // El flush a ListenBrainz es asíncrono (scope propio del dispatcher); el envío
         // real ya está cubierto por los tests onTrackFinished_*. Aquí verificamos la
         // encolación y el avance del watermark, que son deterministas.
-        assertEquals(1, queue.pendingCount.value.toInt(), "El evento reciente debe encolarse")
+        assertEquals("El evento reciente debe encolarse", 1, queue.pendingCount.value)
         assertTrue(queue.isProcessed(ScrobbleQueueItem.idOf(recent.songId, recent.startedAt)))
         // El watermark se avanza a 'now' al finalizar ingestPendingEvents.
         val watermark = queue.watermark()
