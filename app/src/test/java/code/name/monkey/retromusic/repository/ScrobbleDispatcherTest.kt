@@ -26,6 +26,7 @@ import code.name.monkey.retromusic.network.ListenBrainzService
 import code.name.monkey.retromusic.network.ListenBrainzSubmitRequest
 import code.name.monkey.retromusic.network.ListenBrainzSubmitResponse
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -334,7 +335,7 @@ class ScrobbleDispatcherTest {
     }
 
     @Test
-    fun ingestPendingEvents_conWatermark_encolaYEnviaElBacklog() = runBlocking {
+    fun ingestPendingEvents_conWatermark_encolaYEnviaElBacklog() = runBlocking(Dispatchers.IO) {
         enableListenBrainz()
         val now = System.currentTimeMillis()
         queue.setWatermark(now - 60L * 60_000L)
