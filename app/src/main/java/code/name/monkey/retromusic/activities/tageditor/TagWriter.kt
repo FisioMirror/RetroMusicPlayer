@@ -105,6 +105,7 @@ class TagWriter {
 
         suspend fun writeTagsToFiles(context: Context, info: AudioTagInfo): Boolean =
             withContext(Dispatchers.IO) {
+                if (info.artworkReplace && info.artworkBytes == null) return@withContext false
                 var writeSucceeded = true
                 var artwork: Artwork? = null
                 var albumArtFile: File? = null
@@ -124,6 +125,7 @@ class TagWriter {
                 }
                 var wroteArtwork = false
                 var deletedArtwork = false
+                var replacedArtwork = false
                 val filePaths = info.filePaths ?: emptyList()
                 for (filePath in filePaths) {
                     if (filePath.isNullOrBlank() || isVaultFile(context, filePath)) {
@@ -187,7 +189,15 @@ class TagWriter {
                             info.fieldKeyValueMap?.get(FieldKey.LYRICS),
                             lyricsChanged
                         )
-                        if (info.artworkInfo != null) {
+                        if (info.artworkReplace && info.artworkBytes != null) {
+                            if (!replaceArtwork(context, tag, info.artworkBytes, info.artworkMimeTypes)) {
+                                writeSucceeded = false
+                                continue
+                            }
+                            replacedArtwork = true
+                            deletedArtwork = info.artworkBytes.isEmpty()
+                            wroteArtwork = info.artworkBytes.isNotEmpty()
+                        } else if (info.artworkInfo != null) {
                             if (info.artworkInfo.artwork == null) {
                                 tag.deleteArtworkField()
                                 deletedArtwork = true
@@ -218,10 +228,12 @@ class TagWriter {
                         writeSucceeded = false
                     }
                 }
-                if (wroteArtwork) {
-                    insertAlbumArt(context, info.artworkInfo!!.albumId, albumArtFile!!.path)
-                } else if (deletedArtwork) {
-                    deleteAlbumArt(context, info.artworkInfo!!.albumId)
+                if (!replacedArtwork) {
+                    if (wroteArtwork) {
+                        insertAlbumArt(context, info.artworkInfo!!.albumId, albumArtFile!!.path)
+                    } else if (deletedArtwork) {
+                        deleteAlbumArt(context, info.artworkInfo!!.albumId)
+                    }
                 }
                 scan(context, info.filePaths)
                 if (!writeSucceeded) {
@@ -234,6 +246,7 @@ class TagWriter {
         @RequiresApi(Build.VERSION_CODES.R)
         suspend fun writeTagsToFilesR(context: Context, info: AudioTagInfo): List<File> =
             withContext(Dispatchers.IO) {
+                if (info.artworkReplace && info.artworkBytes == null) return@withContext emptyList()
                 val cacheFiles = mutableListOf<File>()
                 var artwork: Artwork? = null
                 var albumArtFile: File? = null
@@ -254,6 +267,7 @@ class TagWriter {
 
                 var wroteArtwork = false
                 var deletedArtwork = false
+                var replacedArtwork = false
 
                 val filePaths = info.filePaths ?: emptyList()
                 for (index in filePaths.indices) {
@@ -337,7 +351,15 @@ class TagWriter {
                             info.fieldKeyValueMap?.get(FieldKey.LYRICS),
                             lyricsChanged
                         )
-                        if (info.artworkInfo != null) {
+                        if (info.artworkReplace && info.artworkBytes != null) {
+                            if (!replaceArtwork(context, tag, info.artworkBytes, info.artworkMimeTypes)) {
+                                cacheFiles.forEach { it.delete() }
+                                return@withContext listOf<File>()
+                            }
+                            replacedArtwork = true
+                            deletedArtwork = info.artworkBytes.isEmpty()
+                            wroteArtwork = info.artworkBytes.isNotEmpty()
+                        } else if (info.artworkInfo != null) {
                             if (info.artworkInfo.artwork == null) {
                                 tag.deleteArtworkField()
                                 deletedArtwork = true
@@ -362,13 +384,43 @@ class TagWriter {
                         e.printStackTrace()
                     }
                 }
-                if (wroteArtwork) {
-                    insertAlbumArt(context, info.artworkInfo!!.albumId, albumArtFile!!.path)
-                } else if (deletedArtwork) {
-                    deleteAlbumArt(context, info.artworkInfo!!.albumId)
+                if (!replacedArtwork) {
+                    if (wroteArtwork) {
+                        insertAlbumArt(context, info.artworkInfo!!.albumId, albumArtFile!!.path)
+                    } else if (deletedArtwork) {
+                        deleteAlbumArt(context, info.artworkInfo!!.albumId)
+                    }
                 }
                 cacheFiles
             }
+
+        private fun replaceArtwork(
+            context: Context,
+            tag: org.jaudiotagger.tag.Tag,
+            bytes: List<ByteArray>,
+            mimeTypes: List<String>
+        ): Boolean {
+            val temporaryFiles = mutableListOf<File>()
+            return try {
+                tag.deleteArtworkField()
+                bytes.forEachIndexed { index, data ->
+                    if (data.isEmpty()) return@forEachIndexed
+                    val temporary = File.createTempFile("tag-artwork-", ".tmp", context.cacheDir)
+                    temporaryFiles += temporary
+                    temporary.outputStream().use { it.write(data) }
+                    val artwork = AndroidArtwork.createArtworkFromFile(temporary)
+                    val mimeType = mimeTypes.getOrNull(index).orEmpty()
+                    if (mimeType.isNotBlank()) artwork.setMimeType(mimeType)
+                    tag.addField(artwork)
+                }
+                true
+            } catch (e: Exception) {
+                Log.e("TagWriter", "Could not restore embedded artwork", e)
+                false
+            } finally {
+                temporaryFiles.forEach { it.delete() }
+            }
+        }
 
         /**
          * Escribe los campos ReplayGain extra (no son [FieldKey]) según el tipo de tag:
@@ -386,6 +438,7 @@ class TagWriter {
                 try {
                     when (tag) {
                         is AbstractID3v2Tag -> {
+                            eliminarReplayGainId3(tag, clave)
                             val frame = when (tag) {
                                 is ID3v23Tag -> ID3v23Frame("TXXX")
                                 is ID3v24Tag -> ID3v24Frame("TXXX")
@@ -460,6 +513,25 @@ class TagWriter {
             }
         }
 
+        private fun eliminarReplayGainId3(
+            tag: AbstractID3v2Tag,
+            clave: String
+        ) {
+            val fields = tag.getFields("TXXX")
+            val iterator = fields.listIterator()
+            while (iterator.hasNext()) {
+                val field = iterator.next()
+                val body = (field as? AbstractID3v2Frame)?.body as? FrameBodyTXXX
+                if (body?.description?.equals(clave, ignoreCase = true) == true) {
+                    if (fields.size == 1) {
+                        tag.removeFrame("TXXX")
+                    } else {
+                        iterator.remove()
+                    }
+                }
+            }
+        }
+
         private fun restaurarCamposReplayGain(
             tag: org.jaudiotagger.tag.Tag,
             valores: Map<String, String>
@@ -472,19 +544,7 @@ class TagWriter {
                 try {
                     when (tag) {
                         is AbstractID3v2Tag -> {
-                            val fields = tag.getFields("TXXX")
-                            val iterator = fields.listIterator()
-                            while (iterator.hasNext()) {
-                                val field = iterator.next()
-                                val body = (field as? AbstractID3v2Frame)?.body as? FrameBodyTXXX
-                                if (body?.description?.equals(clave, ignoreCase = true) == true) {
-                                    if (fields.size == 1) {
-                                        tag.removeFrame("TXXX")
-                                    } else {
-                                        iterator.remove()
-                                    }
-                                }
-                            }
+                            eliminarReplayGainId3(tag, clave)
                         }
                         is VorbisCommentTag -> {
                             runCatching { tag.deleteField(clave) }

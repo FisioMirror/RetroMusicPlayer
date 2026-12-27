@@ -39,6 +39,11 @@
         android:title="@string/action_audio_analyze"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_ai_suggest"
+        android:icon="@drawable/ic_dashboard"
+        android:title="@string/tag_automation_ai_short"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_undo_tag_edit"
         android:icon="@drawable/ic_restore"
         android:title="@string/tag_editor_undo"

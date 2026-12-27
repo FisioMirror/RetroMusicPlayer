@@ -1,6 +1,7 @@
 package code.name.monkey.retromusic.service.tagflow
 
 import code.name.monkey.retromusic.repository.IdentifiedTrack
+import code.name.monkey.retromusic.service.djia.AiMetadataSuggestion
 import org.jaudiotagger.tag.FieldKey
 
 enum class TagAutomationMode {
@@ -54,6 +55,37 @@ object TagAutomationPlanner {
             songArtist = songArtist,
             track = track,
             fields = changedFields
+        )
+    }
+
+    fun aiProposal(
+        songId: Long,
+        path: String,
+        songTitle: String,
+        songArtist: String,
+        currentFields: Map<FieldKey, String>,
+        suggestion: AiMetadataSuggestion
+    ): TagAutomationProposal? {
+        val track = IdentifiedTrack(
+            acoustId = null,
+            mbid = null,
+            title = suggestion.title,
+            artist = suggestion.artist,
+            album = suggestion.album,
+            genre = suggestion.genre,
+            year = suggestion.year,
+            score = 100f,
+            durationSeconds = 0,
+            source = "NVIDIA AI"
+        )
+        return proposal(
+            songId = songId,
+            path = path,
+            songTitle = songTitle,
+            songArtist = songArtist,
+            currentFields = currentFields,
+            candidates = listOf(track),
+            threshold = 0f
         )
     }
 

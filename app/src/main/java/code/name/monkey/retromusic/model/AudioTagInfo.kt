@@ -11,5 +11,8 @@ class AudioTagInfo(
     val replayGainExtraValues: Map<String, String>? = null,
     val replayGainDeleteMissing: Boolean = false,
     val extraFieldValues: Map<String, String>? = null,
-    val extraFieldDeleteMissing: Boolean = false
+    val extraFieldDeleteMissing: Boolean = false,
+    val artworkBytes: List<ByteArray>? = null,
+    val artworkMimeTypes: List<String> = emptyList(),
+    val artworkReplace: Boolean = false
 )

@@ -151,6 +151,10 @@ class TagBackupRepository(
             val remaining = mutableListOf<TagSnapshot>()
             var restored = 0
             for (snapshot in snapshots) {
+                if (snapshot.artworkCaptured && snapshot.artworkBytes() == null) {
+                    remaining += snapshot
+                    continue
+                }
                 val file = File(snapshot.path)
                 if (!file.exists() || VaultCryptoStore.isVaultFile(context, file)) {
                     remaining += snapshot
@@ -163,7 +167,10 @@ class TagBackupRepository(
                     replayGainExtraValues = snapshot.replayGainValues(),
                     replayGainDeleteMissing = true,
                     extraFieldValues = snapshot.extraValues(),
-                    extraFieldDeleteMissing = true
+                    extraFieldDeleteMissing = true,
+                    artworkBytes = snapshot.artworkBytes(),
+                    artworkMimeTypes = snapshot.artworkMimeTypes(),
+                    artworkReplace = snapshot.artworkCaptured
                 )
                 if (TagWriter.writeTagsToFiles(context, info)) {
                     restored++

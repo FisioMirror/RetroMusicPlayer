@@ -178,6 +178,16 @@
                     app:icon="@drawable/ic_equalizer" />
             </LinearLayout>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/quickAiSuggest"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/tag_editor_quick_ai"
+                android:textAppearance="@style/TextViewButton"
+                app:icon="@drawable/ic_dashboard" />
+
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/albumArtistContainer"
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"

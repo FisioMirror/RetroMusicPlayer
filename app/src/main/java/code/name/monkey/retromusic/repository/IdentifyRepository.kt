@@ -16,6 +16,7 @@ package code.name.monkey.retromusic.repository
 
 import android.util.LruCache
 import code.name.monkey.retromusic.network.AcoustidService
+import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.network.HttpRateLimiter
 import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.service.identify.FingerprintService
@@ -49,7 +50,9 @@ data class IdentifiedTrack(
     val genre: String?,
     val year: Int?,
     val score: Float,
-    val durationSeconds: Int
+    val durationSeconds: Int,
+    val coverUrl: String? = null,
+    val source: String = "AcoustID"
 )
 
 internal fun hasHighConfidenceArtistMismatch(
@@ -104,7 +107,8 @@ private val ARTIST_CREDIT_SEPARATOR =
 class IdentifyRepository(
     private val acoustid: AcoustidService,
     private val musicBrainz: MusicBrainzService,
-    private val keys: IdentifyKeyProvider
+    private val keys: IdentifyKeyProvider,
+    private val covers: CoverArtService = CoverArtService()
 ) {
     private val cache = LruCache<String, IdentifyResult>(32)
     private val candidateCache = LruCache<String, IdentifyCandidatesResult>(32)
@@ -282,6 +286,62 @@ class IdentifyRepository(
         }
         candidateCache.put(cacheKey, result)
         result
+    }
+
+    suspend fun enrichCandidate(track: IdentifiedTrack): IdentifiedTrack = withContext(Dispatchers.IO) {
+        val mbid = track.mbid?.takeIf(String::isNotBlank) ?: return@withContext track
+        val enriched = try {
+            HttpRateLimiter.withRetryOnRateLimit {
+                HttpRateLimiter.acquire(
+                    HttpRateLimiter.MUSICBRAINZ,
+                    HttpRateLimiter.MUSICBRAINZ_INTERVAL_MS
+                )
+                musicBrainz.getRecording(mbid)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        val release = enriched?.releases?.firstOrNull()
+        val title = enriched?.title?.takeIf(String::isNotBlank) ?: track.title
+        val artist = enriched?.artistCredit?.firstOrNull()?.let {
+            it.name ?: it.artist?.name
+        }?.takeIf(String::isNotBlank) ?: track.artist
+        val genre = enriched?.genres
+            ?.filter { !it.name.isNullOrBlank() }
+            ?.maxByOrNull { it.count ?: 0 }
+            ?.name
+            ?: track.genre
+        val year = enriched?.firstReleaseDate?.take(4)?.toIntOrNull()
+            ?: release?.date?.take(4)?.toIntOrNull()
+            ?: track.year
+        val coverUrl = try {
+            HttpRateLimiter.withRetryOnRateLimit {
+                HttpRateLimiter.acquire(
+                    HttpRateLimiter.COVER_ART,
+                    HttpRateLimiter.COVER_ART_INTERVAL_MS
+                )
+                covers.fetchBestCover(
+                    mbid = release?.id ?: mbid,
+                    title = title.orEmpty(),
+                    artist = artist
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            track.coverUrl
+        }
+        track.copy(
+            title = title,
+            artist = artist,
+            album = release?.title?.takeIf(String::isNotBlank) ?: track.album,
+            genre = genre,
+            year = year,
+            coverUrl = coverUrl ?: track.coverUrl,
+            source = track.source
+        )
     }
 
     fun clearCache() {

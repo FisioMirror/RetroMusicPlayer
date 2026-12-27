@@ -41,6 +41,15 @@
             android:text="@string/tag_automation_undo" />
     </LinearLayout>
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnPending"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:text="@string/tag_automation_pending" />
+
     <Spinner
         android:id="@+id/filter"
         android:layout_width="match_parent"

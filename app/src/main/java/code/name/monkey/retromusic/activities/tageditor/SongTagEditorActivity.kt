@@ -24,10 +24,13 @@ import android.graphics.drawable.Drawable
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
+import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.LinearLayout
@@ -43,12 +46,14 @@ import code.name.monkey.retromusic.repository.MetadataRepository
 import code.name.monkey.retromusic.repository.TrackMetadata
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmInsight
+import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.AudioTagService
 import code.name.monkey.retromusic.service.tasks.TaskCancelledException
 import code.name.monkey.retromusic.service.tasks.TaskCenter
 import code.name.monkey.retromusic.service.tasks.TaskKind
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.appthemehelper.util.MaterialValueHelper
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivitySongTagEditorBinding
@@ -56,6 +61,7 @@ import code.name.monkey.retromusic.extensions.*
 import code.name.monkey.retromusic.glide.RetroGlideExtension.asBitmapPalette
 import code.name.monkey.retromusic.glide.palette.BitmapPaletteWrapper
 import code.name.monkey.retromusic.model.ArtworkInfo
+import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.util.ImageUtil
 import code.name.monkey.retromusic.util.MusicUtil
@@ -89,9 +95,13 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
     private val metadataRepository by inject<MetadataRepository>()
     private val djAdapter by inject<LlmDjAdapter>()
     private val audioModelDownloader by inject<AudioModelDownloader>()
+    private val nvidiaAiAssistant by inject<NvidiaAiMetadataAssistant>()
+    private val nvidiaAiKeys by inject<NvidiaAiKeyProvider>()
 
     private var albumArtBitmap: Bitmap? = null
     private var deleteAlbumArt: Boolean = false
+    private var pendingArtworkBytes: List<ByteArray>? = null
+    private var pendingArtworkMimeTypes: List<String> = emptyList()
     private var audioAnalysisJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -177,6 +187,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         binding.quickIdentify?.setOnClickListener { startIdentification() }
         binding.quickDjAnalyze?.setOnClickListener { startDjAnalyze() }
         binding.quickAudioAnalyze?.setOnClickListener { startAudioAnalysis() }
+        binding.quickAiSuggest?.setOnClickListener { startAiMetadataSuggestion() }
     }
 
     private fun fillViewsWithFileTags() {
@@ -217,6 +228,8 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             )
         )
         deleteAlbumArt = false
+        pendingArtworkBytes = null
+        pendingArtworkMimeTypes = emptyList()
     }
 
     override fun searchImageOnWeb() {
@@ -224,12 +237,59 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
     }
 
     override fun deleteImage() {
-        setImageBitmap(
-            BitmapFactory.decodeResource(resources, R.drawable.default_audio_art),
-            defaultFooterColor()
-        )
-        deleteAlbumArt = true
-        dataChanged()
+        val artworks = readEmbeddedArtwork()
+        if (artworks.isEmpty()) {
+            showToast(R.string.tag_editor_no_embedded_artwork, Toast.LENGTH_SHORT)
+            return
+        }
+        val checked = BooleanArray(artworks.size) { false }
+        val thumbnailSize = (96 * resources.displayMetrics.density).toInt()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(16, 16, 16, 16)
+        }
+        artworks.forEachIndexed { index, artwork ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+            }
+            val image = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(thumbnailSize, thumbnailSize)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                val bytes = artwork.first
+                setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+            }
+            val selector = CheckBox(this).apply {
+                text = "${index + 1}"
+                setOnCheckedChangeListener { _, isChecked -> checked[index] = isChecked }
+            }
+            item.addView(image)
+            item.addView(selector)
+            row.addView(item)
+        }
+        val scroll = HorizontalScrollView(this).apply { addView(row) }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.remove_cover)
+            .setView(scroll)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.remove_cover) { _, _ ->
+                val selected = checked.indices.filter { checked[it] }.toSet()
+                if (selected.isEmpty()) return@setPositiveButton
+                val remaining = artworks.filterIndexed { index, _ -> index !in selected }
+                pendingArtworkBytes = remaining.map { it.first }
+                pendingArtworkMimeTypes = remaining.map { it.second }
+                albumArtBitmap = null
+                deleteAlbumArt = false
+                val preview = remaining.firstOrNull()?.first
+                setImageBitmap(
+                    preview?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                        ?: BitmapFactory.decodeResource(resources, R.drawable.default_audio_art),
+                    defaultFooterColor()
+                )
+                dataChanged()
+            }
+            .show()
+            .colorButtons()
     }
 
     override fun setColors(color: Int) {
@@ -333,6 +393,8 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 return
             }
             replayGainExtraValues["REPLAYGAIN_TRACK_GAIN"] = gainNormalizado
+        } else if (!replayGainTrackGain.isNullOrBlank()) {
+            replayGainExtraValues["REPLAYGAIN_TRACK_GAIN"] = ""
         }
         val peakInput = binding.replayGainTrackPeakText?.text?.toString().orEmpty()
         if (peakInput.isNotBlank()) {
@@ -342,6 +404,8 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 return
             }
             replayGainExtraValues["REPLAYGAIN_TRACK_PEAK"] = peakNormalizado
+        } else if (!replayGainTrackPeak.isNullOrBlank()) {
+            replayGainExtraValues["REPLAYGAIN_TRACK_PEAK"] = ""
         }
         val extraFieldValues = mutableMapOf<String, String>()
         val copyrightInput = binding.copyrightText?.text?.toString().orEmpty()
@@ -356,7 +420,9 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 else -> ArtworkInfo(id, albumArtBitmap!!)
             },
             replayGainExtraValues,
-            extraFieldValues
+            extraFieldValues,
+            artworkBytes = pendingArtworkBytes,
+            artworkMimeTypes = pendingArtworkMimeTypes
         )
     }
 
@@ -396,6 +462,8 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                         )
                     )
                     deleteAlbumArt = false
+                    pendingArtworkBytes = null
+                    pendingArtworkMimeTypes = emptyList()
                     dataChanged()
                     setResult(Activity.RESULT_OK)
                 }
@@ -434,6 +502,10 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 startAudioAnalysis()
                 true
             }
+            R.id.action_ai_suggest -> {
+                startAiMetadataSuggestion()
+                true
+            }
             R.id.action_undo_tag_edit -> {
                 confirmUndoIndividualTagEdit()
                 true
@@ -465,7 +537,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 val error = result.error ?: getString(R.string.identify_no_match)
                 showToast(getString(R.string.identify_error, error), Toast.LENGTH_LONG)
             } else {
-                showResultDialog(result.track!!)
+                showResultDialog(identifyRepository.enrichCandidate(result.track!!))
             }
         }
     }
@@ -532,6 +604,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 if (track.album != null) binding.albumText.setText(album)
                 track.genre?.let { binding.genreText.setText(it) }
                 track.year?.let { binding.yearText.setText(it.toString()) }
+                track.coverUrl?.let { loadCoverOnline(it) }
                 dataChanged()
                 showToast(R.string.identify_applied, Toast.LENGTH_SHORT)
             }
@@ -551,6 +624,131 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
     }
 
     // ---------- A4/B3/A5: metadatos, letra y portada online ----------
+
+    private fun startAiMetadataSuggestion() {
+        if (!nvidiaAiKeys.hasApiKey()) {
+            showAiKeyDialog()
+            return
+        }
+        val current = currentSongForAi()
+        val sentFields = listOf(
+            "Título: ${current.title}",
+            "Artista: ${current.artistName}",
+            "Álbum: ${current.albumName}",
+            binding.genreText.text.toString().takeIf(String::isNotBlank)?.let { "Género: $it" },
+            current.year.takeIf { it > 0 }?.let { "Año: $it" }
+        ).filterNotNull().joinToString("\n")
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.tag_automation_ai_title)
+            .setMessage(getString(R.string.dj_session_enrich_cloud_consent) + "\n\n$sentFields")
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ -> requestAiSuggestion(current) }
+            .show()
+            .colorButtons()
+    }
+
+    private fun showAiKeyDialog() {
+        val input = EditText(this).apply {
+            hint = getString(R.string.nvidia_ai_key_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.nvidia_ai_title)
+            .setMessage(R.string.nvidia_ai_key_dialog)
+            .setView(input)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.nvidia_ai_key_save, null)
+            .show()
+            .apply {
+                getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    val key = input.text.toString()
+                    if (key.isBlank()) {
+                        input.error = getString(R.string.nvidia_ai_key_required)
+                        return@setOnClickListener
+                    }
+                    try {
+                        nvidiaAiKeys.apiKey = key
+                        dismiss()
+                        startAiMetadataSuggestion()
+                    } catch (e: Exception) {
+                        input.error = getString(
+                            R.string.nvidia_ai_key_save_failed,
+                            e.message ?: e.javaClass.simpleName
+                        )
+                    }
+                }
+            }
+            .colorButtons()
+    }
+
+    private fun currentSongForAi(): Song {
+        val current = songRepository.song(id)
+        return Song(
+            id = current.id,
+            title = binding.songText.text.toString(),
+            trackNumber = current.trackNumber,
+            year = binding.yearText.text.toString().toIntOrNull() ?: current.year,
+            duration = current.duration,
+            data = current.data,
+            dateModified = current.dateModified,
+            albumId = current.albumId,
+            albumName = binding.albumText.text.toString(),
+            artistId = current.artistId,
+            artistName = binding.artistText.text.toString(),
+            composer = binding.songComposerText.text.toString(),
+            albumArtist = binding.albumArtistText.text.toString()
+        )
+    }
+
+    private fun requestAiSuggestion(song: Song) {
+        val progress = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.tag_automation_ai_title)
+            .setMessage(R.string.tag_automation_ai_working)
+            .setCancelable(false)
+            .show()
+            .colorButtons()
+        lifecycleScope.launch {
+            try {
+                val result = nvidiaAiAssistant.suggest(song, binding.genreText.text.toString())
+                val suggestion = result.getOrNull()
+                if (suggestion == null) {
+                    showToast(
+                        getString(
+                            R.string.tag_automation_ai_error,
+                            result.exceptionOrNull()?.message ?: getString(R.string.tag_automation_apply_failed)
+                        ),
+                        Toast.LENGTH_LONG
+                    )
+                    return@launch
+                }
+                val message = buildString {
+                    appendLine("Título: ${suggestion.title ?: "—"}")
+                    appendLine("Artista: ${suggestion.artist ?: "—"}")
+                    appendLine("Álbum: ${suggestion.album ?: "—"}")
+                    appendLine("Año: ${suggestion.year ?: "—"} · Género: ${suggestion.genre ?: "—"}")
+                    append(getString(R.string.dj_session_enrich_cloud_unverified))
+                }
+                MaterialAlertDialogBuilder(this@SongTagEditorActivity)
+                    .setTitle(R.string.tag_automation_ai_title)
+                    .setMessage(message)
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .setPositiveButton(R.string.tag_automation_apply) { _, _ ->
+                        suggestion.title?.let { binding.songText.setText(it) }
+                        suggestion.artist?.let { binding.artistText.setText(it) }
+                        suggestion.album?.let { binding.albumText.setText(it) }
+                        suggestion.genre?.let { binding.genreText.setText(it) }
+                        suggestion.year?.let { binding.yearText.setText(it.toString()) }
+                        dataChanged()
+                        showToast(R.string.identify_applied, Toast.LENGTH_SHORT)
+                    }
+                    .show()
+                    .colorButtons()
+            } finally {
+                progress.dismiss()
+            }
+        }
+    }
 
     /**
      * Busca la canción en MusicBrainz, baja la letra de LRCLIB y valida una portada
@@ -658,6 +856,8 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                         RetroColorUtil.getColor(resource.palette, defaultFooterColor())
                     )
                     deleteAlbumArt = false
+                    pendingArtworkBytes = null
+                    pendingArtworkMimeTypes = emptyList()
                     dataChanged()
                 }
 

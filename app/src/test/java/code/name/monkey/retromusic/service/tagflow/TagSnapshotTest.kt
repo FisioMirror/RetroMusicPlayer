@@ -1,5 +1,6 @@
 package code.name.monkey.retromusic.service.tagflow
 
+import android.util.Base64
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -41,11 +42,49 @@ class TagSnapshotTest {
     }
 
     @Test
+    fun snapshotConservaPortadasBinariasYMimeType() = runBlocking {
+        val bytes = byteArrayOf(1, 2, 3, 4)
+        val original = snapshot().copy(
+            artworkCaptured = true,
+            artwork = listOf(
+                TagArtworkSnapshot(
+                    mimeType = "image/png",
+                    data = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                )
+            )
+        )
+
+        assertTrue(store.save(listOf(original)))
+        val restored = TagSnapshotStore(RuntimeEnvironment.getApplication()).latest().single()
+
+        assertEquals(listOf(bytes.toList()), restored.artworkBytes()?.map { it.toList() })
+        assertEquals(listOf("image/png"), restored.artworkMimeTypes())
+    }
+
+    @Test
     fun snapshotDelBaulNoSePersiste() = runBlocking {
         val snapshot = snapshot(path = "/storage/emulated/0/vault/privado.mp3")
 
         assertTrue(store.save(listOf(snapshot)))
         assertTrue(store.latest().isEmpty())
+    }
+
+    @Test
+    fun snapshotConservaReplayGainYCopyrightDelLote() = runBlocking {
+        val original = snapshot().copy(
+            replayGainFields = listOf(
+                TagFieldSnapshot("REPLAYGAIN_TRACK_GAIN", "-7.25 dB", true),
+                TagFieldSnapshot("REPLAYGAIN_ALBUM_PEAK", "", false)
+            ),
+            extraFields = listOf(TagFieldSnapshot("COPYRIGHT", "Autor", true))
+        )
+
+        assertTrue(store.save(listOf(original)))
+        val restored = TagSnapshotStore(RuntimeEnvironment.getApplication()).latest().single()
+
+        assertEquals("-7.25 dB", restored.replayGainValues().getValue("REPLAYGAIN_TRACK_GAIN"))
+        assertEquals("", restored.replayGainValues().getValue("REPLAYGAIN_ALBUM_PEAK"))
+        assertEquals("Autor", restored.extraValues().getValue("COPYRIGHT"))
     }
 
     @Test

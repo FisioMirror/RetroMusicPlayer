@@ -1,6 +1,7 @@
 package code.name.monkey.retromusic.service.tagflow
 
 import code.name.monkey.retromusic.repository.IdentifiedTrack
+import code.name.monkey.retromusic.service.djia.AiMetadataSuggestion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -72,6 +73,51 @@ class TagAutomationTest {
         )
 
         assertEquals(setOf(FieldKey.ALBUM), fields.keys)
+    }
+
+    @Test
+    fun aiProposalRequiereRevisionYConservaFuente() {
+        val proposal = TagAutomationPlanner.aiProposal(
+            songId = 7L,
+            path = "/music/ia.mp3",
+            songTitle = "Archivo",
+            songArtist = "Desconocido",
+            currentFields = mapOf(FieldKey.TITLE to "Archivo"),
+            suggestion = AiMetadataSuggestion(
+                title = "Título propuesto",
+                artist = "Artista propuesto",
+                album = "Álbum propuesto",
+                year = 2024,
+                genre = "Christian"
+            )
+        )
+
+        assertEquals("NVIDIA AI", proposal?.track?.source)
+        assertEquals("Título propuesto", proposal?.fields?.get(FieldKey.TITLE))
+        assertEquals("Christian", proposal?.fields?.get(FieldKey.GENRE))
+    }
+
+    @Test
+    fun aiProposalNoGeneraCambiosSiLaSuggestionCoincide() {
+        val proposal = TagAutomationPlanner.aiProposal(
+            songId = 8L,
+            path = "/music/ia.mp3",
+            songTitle = "Mismo",
+            songArtist = "Artista",
+            currentFields = mapOf(
+                FieldKey.TITLE to "Mismo",
+                FieldKey.ARTIST to "Artista"
+            ),
+            suggestion = AiMetadataSuggestion(
+                title = "Mismo",
+                artist = "Artista",
+                album = null,
+                year = null,
+                genre = null
+            )
+        )
+
+        assertNull(proposal)
     }
 
     private fun track(

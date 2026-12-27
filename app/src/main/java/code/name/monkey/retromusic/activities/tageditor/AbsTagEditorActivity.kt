@@ -51,6 +51,9 @@ import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.ArtworkInfo
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.repository.Repository
+import code.name.monkey.retromusic.service.tagflow.TagSnapshot
+import code.name.monkey.retromusic.service.tagflow.TagSnapshotCapture
+import code.name.monkey.retromusic.service.tagflow.TagSnapshotStore
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.util.logD
 import code.name.monkey.retromusic.util.logE
@@ -85,6 +88,9 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
     private var cacheFiles = listOf<File>()
     private var individualTagUndoSnapshot: Map<FieldKey, String>? = null
     private var individualExtraUndoSnapshot: Map<String, String>? = null
+    private var individualReplayGainUndoSnapshot: Map<String, String>? = null
+    private var individualPersistentSnapshot: TagSnapshot? = null
+    private val snapshotStore by inject<TagSnapshotStore>()
 
     /** Marca que el próximo [writeToFiles] exitoso viene del undo individual (SAF, Android R+). */
     private var safUndoPending = false
@@ -105,6 +111,7 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
                         1 -> searchImageOnWeb()
                         2 -> deleteImage()
                         3 -> showPasteArtworkUrl()
+                        4 -> confirmClearTags()
                     }
                 }
                 .setNegativeButton(R.string.action_cancel, null)
@@ -305,6 +312,18 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
         }
     }
 
+    protected fun readEmbeddedArtwork(): List<Pair<ByteArray, String>> {
+        val path = songPaths?.firstOrNull() ?: return emptyList()
+        return try {
+            getAudioFile(path).tagOrCreateAndSetDefault.artworkList.mapNotNull { artwork ->
+                val bytes = artwork.binaryData
+                if (bytes.isEmpty()) null else bytes to artwork.mimeType.orEmpty()
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
     protected val albumArt: Bitmap?
         get() {
             try {
@@ -339,6 +358,7 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
         getIntentExtras()
 
         songPaths = getSongPaths()
+        loadPersistentUndo()
         logD(songPaths?.size)
         if (songPaths!!.isEmpty()) {
             finish()
@@ -364,7 +384,8 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
             getString(R.string.pick_from_local_storage),
             getString(R.string.web_search),
             getString(R.string.remove_cover),
-            getString(R.string.tag_editor_paste_artwork_url)
+            getString(R.string.tag_editor_paste_artwork_url),
+            getString(R.string.tag_editor_remove_tag)
         )
         editorImage.setOnClickListener { show }
     }
@@ -401,6 +422,25 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
     protected abstract fun searchImageOnWeb()
 
     protected abstract fun deleteImage()
+
+    private fun confirmClearTags() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.tag_editor_remove_tag)
+            .setMessage(R.string.tag_editor_remove_tag_confirm)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.tag_editor_remove_tag) { _, _ ->
+                val fields = TagSnapshotCapture.standardFields.associateWith { "" }
+                val replayGain = TagSnapshotCapture.replayGainFields.associateWith { "" }
+                writeValuesToFiles(
+                    fields,
+                    artworkInfo = null,
+                    replayGainExtraValues = replayGain,
+                    extraFieldValues = mapOf("COPYRIGHT" to "")
+                )
+            }
+            .show()
+            .colorButtons()
+    }
 
     private fun setUpFab() {
         saveFab.accentColor()
@@ -508,7 +548,9 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
         fieldKeyValueMap: Map<FieldKey, String>,
         artworkInfo: ArtworkInfo?,
         replayGainExtraValues: Map<String, String>? = null,
-        extraFieldValues: Map<String, String>? = null
+        extraFieldValues: Map<String, String>? = null,
+        artworkBytes: List<ByteArray>? = null,
+        artworkMimeTypes: List<String> = emptyList()
     ) {
         individualTagUndoSnapshot = readIndividualTagSnapshot()
         individualExtraUndoSnapshot = readIndividualExtraSnapshot()
@@ -531,6 +573,28 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
         }
 
         lifecycleScope.launch {
+            val snapshot = withContext(Dispatchers.IO) {
+                TagSnapshotCapture.capture(File(safePaths.first()))
+            }
+            if (snapshot == null) {
+                withContext(Dispatchers.Main) {
+                    showToast(R.string.tag_automation_backup_error, Toast.LENGTH_LONG)
+                    showFab()
+                }
+                return@launch
+            }
+            val backupSaved = withContext(Dispatchers.IO) { snapshotStore.save(listOf(snapshot)) }
+            if (!backupSaved) {
+                withContext(Dispatchers.Main) {
+                    showToast(R.string.tag_automation_backup_error, Toast.LENGTH_LONG)
+                    showFab()
+                }
+                return@launch
+            }
+            individualPersistentSnapshot = snapshot
+            individualTagUndoSnapshot = snapshot.standardValues()
+            individualExtraUndoSnapshot = snapshot.extraValues()
+            individualReplayGainUndoSnapshot = snapshot.replayGainValues()
             if (VersionUtils.hasR()) {
                 cacheFiles = TagWriter.writeTagsToFilesR(
                     this@AbsTagEditorActivity, AudioTagInfo(
@@ -539,8 +603,12 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
                         artworkInfo,
                         safeUris,
                         replayGainExtraValues,
+                        replayGainDeleteMissing = replayGainExtraValues != null,
                         extraFieldValues = extraFieldValues,
-                        extraFieldDeleteMissing = extraFieldValues != null
+                        extraFieldDeleteMissing = extraFieldValues != null,
+                        artworkBytes = artworkBytes,
+                        artworkMimeTypes = artworkMimeTypes,
+                        artworkReplace = artworkBytes != null
                     )
                 )
 
@@ -557,11 +625,29 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
                         artworkInfo,
                         null,
                         replayGainExtraValues,
+                        replayGainDeleteMissing = replayGainExtraValues != null,
                         extraFieldValues = extraFieldValues,
-                        extraFieldDeleteMissing = extraFieldValues != null
+                        extraFieldDeleteMissing = extraFieldValues != null,
+                        artworkBytes = artworkBytes,
+                        artworkMimeTypes = artworkMimeTypes,
+                        artworkReplace = artworkBytes != null
                     )
                 )
             }
+        }
+    }
+
+    private fun loadPersistentUndo() {
+        val path = songPaths?.firstOrNull() ?: return
+        val absolutePath = File(path).absolutePath
+        lifecycleScope.launch {
+            val snapshot = withContext(Dispatchers.IO) {
+                snapshotStore.latest().firstOrNull { it.path == absolutePath }
+            } ?: return@launch
+            individualPersistentSnapshot = snapshot
+            individualTagUndoSnapshot = snapshot.standardValues()
+            individualExtraUndoSnapshot = snapshot.extraValues()
+            individualReplayGainUndoSnapshot = snapshot.replayGainValues()
         }
     }
 
@@ -617,6 +703,11 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
     }
 
     protected fun confirmUndoIndividualTagEdit() {
+        val persistent = individualPersistentSnapshot
+        if (persistent?.artworkCaptured == true && persistent.artworkBytes() == null) {
+            showToast(R.string.tag_automation_backup_error, Toast.LENGTH_LONG)
+            return
+        }
         val snapshot = individualTagUndoSnapshot
         if (snapshot.isNullOrEmpty()) {
             showToast(R.string.batch_tag_nothing_to_undo, android.widget.Toast.LENGTH_SHORT)
@@ -657,7 +748,13 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
                                 artworkInfo = null,
                                 fileUris = safeUris,
                                 extraFieldValues = individualExtraUndoSnapshot,
-                                extraFieldDeleteMissing = true
+                                extraFieldDeleteMissing = true,
+                                replayGainExtraValues = individualPersistentSnapshot?.replayGainValues()
+                                    ?: individualReplayGainUndoSnapshot,
+                                replayGainDeleteMissing = true,
+                                artworkBytes = individualPersistentSnapshot?.artworkBytes(),
+                                artworkMimeTypes = individualPersistentSnapshot?.artworkMimeTypes().orEmpty(),
+                                artworkReplace = individualPersistentSnapshot?.artworkCaptured == true
                             )
                         )
                         if (cacheFiles.isNotEmpty()) {
@@ -680,13 +777,22 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
                                     fieldKeyValueMap = snapshot,
                                     artworkInfo = null,
                                     extraFieldValues = individualExtraUndoSnapshot,
-                                    extraFieldDeleteMissing = true
+                                    extraFieldDeleteMissing = true,
+                                    replayGainExtraValues = individualPersistentSnapshot?.replayGainValues()
+                                        ?: individualReplayGainUndoSnapshot,
+                                    replayGainDeleteMissing = true,
+                                    artworkBytes = individualPersistentSnapshot?.artworkBytes(),
+                                    artworkMimeTypes = individualPersistentSnapshot?.artworkMimeTypes().orEmpty(),
+                                    artworkReplace = individualPersistentSnapshot?.artworkCaptured == true
                                 )
                             )
                         }
                         if (success) {
                             individualTagUndoSnapshot = null
                             individualExtraUndoSnapshot = null
+                            individualReplayGainUndoSnapshot = null
+                            individualPersistentSnapshot = null
+                            withContext(Dispatchers.IO) { snapshotStore.clear() }
                             showToast(
                                 R.string.tag_editor_undo_done,
                                 android.widget.Toast.LENGTH_SHORT
@@ -785,6 +891,9 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
             safUndoPending = false
             individualTagUndoSnapshot = null
             individualExtraUndoSnapshot = null
+            individualReplayGainUndoSnapshot = null
+            individualPersistentSnapshot = null
+            lifecycleScope.launch { snapshotStore.clear() }
             showToast(R.string.tag_editor_undo_done, android.widget.Toast.LENGTH_SHORT)
             recreate()
             return

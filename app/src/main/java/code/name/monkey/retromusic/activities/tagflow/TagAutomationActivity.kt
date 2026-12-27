@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -21,15 +22,19 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
+import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.databinding.ActivityTagAutomationBinding
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.repository.IdentifyRepository
 import code.name.monkey.retromusic.repository.IdentifiedTrack
 import code.name.monkey.retromusic.repository.PendingTagItem
+import code.name.monkey.retromusic.repository.hasHighConfidenceArtistMismatch
 import code.name.monkey.retromusic.repository.PendingTagQueueRepository
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.service.tagflow.TagAutomationMode
@@ -39,8 +44,10 @@ import code.name.monkey.retromusic.service.tagflow.TagBackupRepository
 import code.name.monkey.retromusic.service.tagflow.TagSnapshot
 import code.name.monkey.retromusic.service.tagflow.TagSnapshotCapture
 import code.name.monkey.retromusic.service.tagflow.TagSnapshotStore
+import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.retromusic.util.MusicUtil
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -64,6 +71,9 @@ class TagAutomationActivity : AppCompatActivity() {
     private val pendingTags by inject<PendingTagQueueRepository>()
     private val snapshotStore by inject<TagSnapshotStore>()
     private val tagBackupRepository by inject<TagBackupRepository>()
+    private val coverArtService by inject<CoverArtService>()
+    private val nvidiaAiAssistant by inject<NvidiaAiMetadataAssistant>()
+    private val nvidiaAiKeys by inject<NvidiaAiKeyProvider>()
     private val adapter = AutomationAdapter()
     private var scanJob: Job? = null
     private var rows: List<AutomationRow> = emptyList()
@@ -84,6 +94,7 @@ class TagAutomationActivity : AppCompatActivity() {
         binding.list.layoutManager = LinearLayoutManager(this)
         binding.list.adapter = adapter
         adapter.onChoose = ::showCandidateDialog
+        adapter.onAi = ::requestAiSuggestion
 
         safLauncher = registerForActivityResult(
             ActivityResultContracts.StartIntentSenderForResult()
@@ -101,6 +112,7 @@ class TagAutomationActivity : AppCompatActivity() {
             binding.tvStatus.text = getString(R.string.tag_automation_cancelled)
         }
         binding.btnSkip.setOnClickListener { skipCurrentRow() }
+        binding.btnPending.setOnClickListener { showPendingQueue() }
         binding.btnUndo.setOnClickListener { confirmUndo() }
         updateUndoButton()
     }
@@ -159,6 +171,7 @@ class TagAutomationActivity : AppCompatActivity() {
                 val completed = scanned.toList()
                 withContext(Dispatchers.Main) {
                     rows = completed
+                    adapter.submit(completed)
                     setScanning(false)
                     if (mode == TagAutomationMode.AUTOMATIC) {
                         showAutomaticResult(completed, threshold)
@@ -181,24 +194,35 @@ class TagAutomationActivity : AppCompatActivity() {
     }
 
     private fun showAutomaticResult(scanRows: List<AutomationRow>, threshold: Float) {
-        val proposals = buildProposals(scanRows, threshold)
-        if (proposals.isEmpty()) {
-            binding.tvStatus.text = getString(R.string.tag_automation_no_matches)
-            return
-        }
-        binding.tvStatus.text = getString(R.string.tag_automation_found, proposals.size)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.tag_automation_confirm_automatic, proposals.size))
-            .setMessage(
-                getString(R.string.tag_automation_confirm_message, threshold.toInt()) + "\n\n" +
-                    proposals.take(5).joinToString("\n\n", transform = ::proposalPreview)
-            )
-            .setNegativeButton(R.string.action_cancel, null)
-            .setPositiveButton(R.string.tag_automation_apply) { _, _ ->
-                applyProposals(proposals)
+        lifecycleScope.launch {
+            val enrichedRows = scanRows.map { row ->
+                val best = TagAutomationPlanner.bestCandidate(row.candidates, threshold)
+                    ?: return@map row
+                if (best.coverUrl != null) {
+                    row
+                } else {
+                    row.copy(candidates = listOf(identifyRepository.enrichCandidate(best)))
+                }
             }
-            .show()
-            .colorButtons()
+            val proposals = buildProposals(enrichedRows, threshold)
+            if (proposals.isEmpty()) {
+                binding.tvStatus.text = getString(R.string.tag_automation_no_matches)
+                return@launch
+            }
+            binding.tvStatus.text = getString(R.string.tag_automation_found, proposals.size)
+            MaterialAlertDialogBuilder(this@TagAutomationActivity)
+                .setTitle(getString(R.string.tag_automation_confirm_automatic, proposals.size))
+                .setMessage(
+                    getString(R.string.tag_automation_confirm_message, threshold.toInt()) + "\n\n" +
+                        proposals.take(5).joinToString("\n\n", transform = ::proposalPreview)
+                )
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.tag_automation_apply) { _, _ ->
+                    applyProposals(proposals)
+                }
+                .show()
+                .colorButtons()
+        }
     }
 
     private fun showSemiResult(scanRows: List<AutomationRow>) {
@@ -240,19 +264,38 @@ class TagAutomationActivity : AppCompatActivity() {
         binding.btnSkip.visibility = View.VISIBLE
     }
 
-    private fun buildProposals(
+    private suspend fun buildProposals(
         scanRows: List<AutomationRow>,
         threshold: Float
-    ): List<TagAutomationProposal> = scanRows.mapNotNull { row ->
-        TagAutomationPlanner.proposal(
-            songId = row.song.id,
-            path = row.song.data,
-            songTitle = row.song.title,
-            songArtist = row.song.artistName,
-            currentFields = row.currentFields,
-            candidates = row.candidates,
-            threshold = threshold
-        )
+    ): List<TagAutomationProposal> {
+        val proposals = mutableListOf<TagAutomationProposal>()
+        for (row in scanRows) {
+            val proposal = TagAutomationPlanner.proposal(
+                songId = row.song.id,
+                path = row.song.data,
+                songTitle = row.song.title,
+                songArtist = row.song.artistName,
+                currentFields = row.currentFields,
+                candidates = row.candidates,
+                threshold = threshold
+            ) ?: continue
+            if (hasHighConfidenceArtistMismatch(row.song.title, row.song.artistName, proposal.track)) {
+                pendingTags.enqueue(
+                    PendingTagItem.from(
+                        row.song,
+                        getString(
+                            R.string.identify_artist_mismatch,
+                            row.song.artistName,
+                            proposal.track.artist.orEmpty(),
+                            proposal.track.score.toInt()
+                        )
+                    )
+                )
+                continue
+            }
+            proposals += proposal
+        }
+        return proposals
     }
 
     private fun showCandidateDialog(row: AutomationRow) {
@@ -261,25 +304,149 @@ class TagAutomationActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.tag_automation_choose)
             .setItems(labels) { _, index ->
-                val track = row.candidates[index]
-                val proposal = TagAutomationPlanner.proposal(
-                    songId = row.song.id,
-                    path = row.song.data,
-                    songTitle = row.song.title,
-                    songArtist = row.song.artistName,
-                    currentFields = row.currentFields,
-                    candidates = listOf(track),
-                    threshold = 0f
-                )
-                if (proposal == null) {
-                    showToast(R.string.batch_tag_no_changes_detected, Toast.LENGTH_SHORT)
-                } else {
-                    confirmProposal(proposal)
-                }
+                confirmEnrichedCandidate(row, row.candidates[index])
             }
             .setNegativeButton(R.string.action_cancel, null)
             .show()
             .colorButtons()
+    }
+
+    private fun confirmEnrichedCandidate(row: AutomationRow, track: IdentifiedTrack) {
+        lifecycleScope.launch {
+            val enriched = identifyRepository.enrichCandidate(track)
+            val proposal = TagAutomationPlanner.proposal(
+                songId = row.song.id,
+                path = row.song.data,
+                songTitle = row.song.title,
+                songArtist = row.song.artistName,
+                currentFields = row.currentFields,
+                candidates = listOf(enriched),
+                threshold = 0f
+            )
+            if (proposal == null) {
+                showToast(R.string.batch_tag_no_changes_detected, Toast.LENGTH_SHORT)
+            } else {
+                confirmProposal(proposal)
+            }
+        }
+    }
+
+    private fun requestAiSuggestion(row: AutomationRow) {
+        if (isVault(row.song)) return
+        if (!nvidiaAiKeys.hasApiKey()) {
+            showNvidiaKeyDialog { requestAiSuggestion(row) }
+            return
+        }
+        val current = songForAi(row)
+        val sentFields = listOf(
+            "Título: ${current.title}",
+            "Artista: ${current.artistName}",
+            "Álbum: ${current.albumName}",
+            row.currentFields[FieldKey.GENRE]?.takeIf(String::isNotBlank)?.let { "Género: $it" },
+            current.year.takeIf { it > 0 }?.let { "Año: $it" }
+        ).filterNotNull().joinToString("\n")
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.tag_automation_ai_title)
+            .setMessage(getString(R.string.dj_session_enrich_cloud_consent) + "\n\n$sentFields")
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ -> suggestWithAi(row, current) }
+            .show()
+            .colorButtons()
+    }
+
+    private fun songForAi(row: AutomationRow): Song {
+        val current = row.song
+        fun value(key: FieldKey, fallback: String): String =
+            row.currentFields[key]?.takeIf(String::isNotBlank) ?: fallback
+        return Song(
+            id = current.id,
+            title = value(FieldKey.TITLE, current.title),
+            trackNumber = current.trackNumber,
+            year = row.currentFields[FieldKey.YEAR]?.toIntOrNull() ?: current.year,
+            duration = current.duration,
+            data = current.data,
+            dateModified = current.dateModified,
+            albumId = current.albumId,
+            albumName = value(FieldKey.ALBUM, current.albumName),
+            artistId = current.artistId,
+            artistName = value(FieldKey.ARTIST, current.artistName),
+            composer = row.currentFields[FieldKey.COMPOSER] ?: current.composer,
+            albumArtist = row.currentFields[FieldKey.ALBUM_ARTIST] ?: current.albumArtist
+        )
+    }
+
+    private fun showNvidiaKeyDialog(onSaved: () -> Unit) {
+        val input = EditText(this).apply {
+            hint = getString(R.string.nvidia_ai_key_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.nvidia_ai_title)
+            .setMessage(R.string.nvidia_ai_key_dialog)
+            .setView(input)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.nvidia_ai_key_save, null)
+            .show()
+            .apply {
+                getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    val key = input.text.toString()
+                    if (key.isBlank()) {
+                        input.error = getString(R.string.nvidia_ai_key_required)
+                        return@setOnClickListener
+                    }
+                    try {
+                        nvidiaAiKeys.apiKey = key
+                        dismiss()
+                        onSaved()
+                    } catch (e: Exception) {
+                        input.error = getString(
+                            R.string.nvidia_ai_key_save_failed,
+                            e.message ?: e.javaClass.simpleName
+                        )
+                    }
+                }
+            }
+            .colorButtons()
+    }
+
+    private fun suggestWithAi(row: AutomationRow, song: Song) {
+        val progress = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.tag_automation_ai_title)
+            .setMessage(R.string.tag_automation_ai_working)
+            .setCancelable(false)
+            .show()
+            .colorButtons()
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                nvidiaAiAssistant.suggest(song, row.currentFields[FieldKey.GENRE])
+            }
+            progress.dismiss()
+            val suggestion = result.getOrNull()
+            if (suggestion == null) {
+                showToast(
+                    getString(
+                        R.string.tag_automation_ai_error,
+                        result.exceptionOrNull()?.message ?: getString(R.string.tag_automation_apply_failed)
+                    ),
+                    Toast.LENGTH_LONG
+                )
+                return@launch
+            }
+            val proposal = TagAutomationPlanner.aiProposal(
+                songId = row.song.id,
+                path = row.song.data,
+                songTitle = row.song.title,
+                songArtist = row.song.artistName,
+                currentFields = row.currentFields,
+                suggestion = suggestion
+            )
+            if (proposal == null) {
+                showToast(R.string.batch_tag_no_changes_detected, Toast.LENGTH_SHORT)
+            } else {
+                confirmProposal(proposal)
+            }
+        }
     }
 
     private fun proposalPreview(proposal: TagAutomationProposal): String {
@@ -294,14 +461,32 @@ class TagAutomationActivity : AppCompatActivity() {
     }
 
     private fun confirmProposal(proposal: TagAutomationProposal) {
+        val row = rows.firstOrNull { it.song.id == proposal.songId }
+        val artistMismatch = row != null && hasHighConfidenceArtistMismatch(
+            row.song.title,
+            row.song.artistName,
+            proposal.track
+        )
+        val warning = if (artistMismatch && row != null) {
+            "\n\n" + getString(
+                R.string.identify_artist_mismatch,
+                row.song.artistName,
+                proposal.track.artist.orEmpty(),
+                proposal.track.score.toInt()
+            )
+        } else {
+            ""
+        }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.tag_automation_apply)
             .setMessage(
                 getString(R.string.tag_automation_confirm_one, proposal.songTitle) + "\n" +
-                    candidateLabel(proposal.track) + "\n" + proposalPreview(proposal)
+                    candidateLabel(proposal.track) + "\n" + proposalPreview(proposal) + warning
             )
             .setNegativeButton(R.string.action_cancel, null)
-            .setPositiveButton(R.string.tag_automation_apply) { _, _ ->
+            .setPositiveButton(
+                if (artistMismatch) R.string.tag_automation_apply_reviewed else R.string.tag_automation_apply
+            ) { _, _ ->
                 applyProposals(listOf(proposal))
             }
             .show()
@@ -348,10 +533,14 @@ class TagAutomationActivity : AppCompatActivity() {
                     failed += proposal
                     continue
                 }
+                val cover = proposal.track.coverUrl?.let { coverArtService.downloadImage(it) }
                 val info = AudioTagInfo(
                     filePaths = listOf(proposal.path),
                     fieldKeyValueMap = proposal.fields,
-                    artworkInfo = null
+                    artworkInfo = null,
+                    artworkBytes = cover?.bytes?.let(::listOf),
+                    artworkMimeTypes = cover?.mimeType?.let(::listOf).orEmpty(),
+                    artworkReplace = cover != null
                 )
                 if (TagWriter.writeTagsToFiles(this@TagAutomationActivity, info)) {
                     successful += proposal
@@ -370,11 +559,15 @@ class TagAutomationActivity : AppCompatActivity() {
                 val prepared = mutableListOf<Pair<Uri, File>>()
                 for (proposal in proposals) {
                     val uri = MusicUtil.getSongFileUri(proposal.songId)
+                    val cover = proposal.track.coverUrl?.let { coverArtService.downloadImage(it) }
                     val info = AudioTagInfo(
                         filePaths = listOf(proposal.path),
                         fieldKeyValueMap = proposal.fields,
                         artworkInfo = null,
-                        fileUris = listOf(uri)
+                        fileUris = listOf(uri),
+                        artworkBytes = cover?.bytes?.let(::listOf),
+                        artworkMimeTypes = cover?.mimeType?.let(::listOf).orEmpty(),
+                        artworkReplace = cover != null
                     )
                     val files = TagWriter.writeTagsToFilesR(this@TagAutomationActivity, info)
                     val cache = files.firstOrNull() ?: continue
@@ -476,6 +669,32 @@ class TagAutomationActivity : AppCompatActivity() {
         withContext(Dispatchers.Main) { updateUndoButton() }
     }
 
+    private fun showPendingQueue() {
+        lifecycleScope.launch {
+            val items = withContext(Dispatchers.IO) { pendingTags.snapshot() }
+            if (items.isEmpty()) {
+                showToast(R.string.tag_automation_pending_empty, Toast.LENGTH_SHORT)
+                return@launch
+            }
+            MaterialAlertDialogBuilder(this@TagAutomationActivity)
+                .setTitle(R.string.tag_automation_pending)
+                .setItems(items.map { "${it.title} — ${it.artist}" }.toTypedArray()) { _, index ->
+                    val item = items[index]
+                    if (isVault(item.path)) {
+                        showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
+                        return@setItems
+                    }
+                    startActivity(
+                        Intent(this@TagAutomationActivity, SongTagEditorActivity::class.java)
+                            .putExtra(AbsTagEditorActivity.EXTRA_ID, item.songId)
+                    )
+                }
+                .setNegativeButton(R.string.action_cancel, null)
+                .show()
+                .colorButtons()
+        }
+    }
+
     private fun confirmUndo() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.tag_automation_undo)
@@ -555,12 +774,26 @@ class TagAutomationActivity : AppCompatActivity() {
             .colorButtons()
     }
 
-    private fun candidateLabel(track: IdentifiedTrack): String = getString(
-        R.string.tag_automation_candidate,
-        track.score.toInt(),
-        track.title ?: "?",
-        track.artist ?: "?"
-    )
+    private fun candidateLabel(track: IdentifiedTrack): String {
+        if (track.source == "NVIDIA AI") {
+            return getString(
+                R.string.tag_automation_candidate_ai,
+                track.title ?: "?",
+                track.artist ?: "?"
+            )
+        }
+        val details = listOfNotNull(
+            track.album?.takeIf(String::isNotBlank),
+            track.genre?.takeIf(String::isNotBlank),
+            track.year?.takeIf { it > 0 }?.toString()
+        ).joinToString(" · ")
+        return getString(
+            R.string.tag_automation_candidate,
+            track.score.toInt(),
+            track.title ?: "?",
+            track.artist ?: "?"
+        ) + if (details.isBlank()) "" else "\n$details"
+    }
 
     private fun matchesAutomationFilter(
         song: Song,
@@ -602,6 +835,7 @@ class TagAutomationActivity : AppCompatActivity() {
     private inner class AutomationAdapter : RecyclerView.Adapter<AutomationAdapter.ViewHolder>() {
         private val items = mutableListOf<AutomationRow>()
         var onChoose: ((AutomationRow) -> Unit)? = null
+        var onAi: ((AutomationRow) -> Unit)? = null
 
         fun submit(newItems: List<AutomationRow>) {
             items.clear()
@@ -639,12 +873,15 @@ class TagAutomationActivity : AppCompatActivity() {
                 View.GONE
             }
             holder.btnChoose.setOnClickListener { onChoose?.invoke(row) }
+            holder.btnAi.visibility = View.VISIBLE
+            holder.btnAi.setOnClickListener { onAi?.invoke(row) }
         }
 
         inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
             val title: TextView = view.findViewById(R.id.title)
             val detail: TextView = view.findViewById(R.id.detail)
             val btnChoose: MaterialButton = view.findViewById(R.id.btnChoose)
+            val btnAi: MaterialButton = view.findViewById(R.id.btnAi)
         }
     }
 

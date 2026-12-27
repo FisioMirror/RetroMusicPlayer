@@ -51,6 +51,8 @@ import kotlinx.coroutines.withContext
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey as JaudioFieldKey
 import org.jaudiotagger.tag.KeyNotFoundException
+import org.jaudiotagger.tag.id3.AbstractID3v2Frame
+import org.jaudiotagger.tag.id3.framebody.FrameBodyTXXX
 import org.koin.android.ext.android.inject
 import java.io.File
 import java.util.LinkedHashMap
@@ -338,23 +340,43 @@ class BatchTagEditorActivity : AppCompatActivity() {
             put(JaudioFieldKey.RECORD_LABEL, etRecordLabel)
             put(JaudioFieldKey.LYRICIST, etLyricist)
             put(JaudioFieldKey.COMMENT, etComment)
-            customFieldKeys.forEachIndexed { index, field ->
-                put(field, customFields[index])
-            }
+            customFieldKeys.forEachIndexed { index, field -> put(field, customFields[index]) }
         }
+        val extraInputs = linkedMapOf(
+            "COPYRIGHT" to view.findViewById<android.widget.EditText>(R.id.et_batch_copyright)
+        )
+        val replayInputs = linkedMapOf(
+            "REPLAYGAIN_TRACK_GAIN" to view.findViewById<android.widget.EditText>(R.id.et_batch_replaygain_track_gain),
+            "REPLAYGAIN_TRACK_PEAK" to view.findViewById<android.widget.EditText>(R.id.et_batch_replaygain_track_peak),
+            "REPLAYGAIN_ALBUM_GAIN" to view.findViewById<android.widget.EditText>(R.id.et_batch_replaygain_album_gain),
+            "REPLAYGAIN_ALBUM_PEAK" to view.findViewById<android.widget.EditText>(R.id.et_batch_replaygain_album_peak)
+        )
         val clearFields = mutableSetOf<JaudioFieldKey>()
+        val clearExtraFields = mutableSetOf<String>()
+        val clearReplayFields = mutableSetOf<String>()
         fieldInputs.forEach { (field, input) ->
             input.doAfterTextChanged { text ->
                 if (!text.isNullOrBlank()) clearFields.remove(field)
             }
         }
+        (extraInputs + replayInputs).forEach { (key, input) ->
+            input.doAfterTextChanged { text ->
+                if (!text.isNullOrBlank()) {
+                    clearExtraFields.remove(key)
+                    clearReplayFields.remove(key)
+                }
+            }
+        }
         view.findViewById<android.widget.Button>(R.id.btn_batch_clear_fields).setOnClickListener {
             showClearFieldsDialog(fieldInputs, clearFields)
         }
+        view.findViewById<android.widget.Button>(R.id.btn_batch_clear_extra_fields).setOnClickListener {
+            showClearLiteralFieldsDialog(extraInputs + replayInputs, clearExtraFields, clearReplayFields)
+        }
 
-        // Rellenar con los valores del primer archivo seleccionado (referencia visual).
         val firstPath = selectedPaths.first()
         val firstTags = readTags(firstPath)
+        val firstSnapshot = TagSnapshotCapture.capture(File(firstPath))
         etTitle.setText(firstTags[JaudioFieldKey.TITLE] ?: "")
         etArtist.setText(firstTags[JaudioFieldKey.ARTIST] ?: "")
         etAlbum.setText(firstTags[JaudioFieldKey.ALBUM] ?: "")
@@ -370,6 +392,10 @@ class BatchTagEditorActivity : AppCompatActivity() {
         customFields.forEachIndexed { index, editText ->
             editText.setText(firstTags[customFieldKeys[index]] ?: "")
         }
+        extraInputs["COPYRIGHT"]?.setText(firstSnapshot?.extraValues()?.get("COPYRIGHT").orEmpty())
+        replayInputs.forEach { (key, input) ->
+            input.setText(firstSnapshot?.replayGainValues()?.get(key).orEmpty())
+        }
 
         AlertDialog.Builder(this)
             .setTitle(R.string.batch_tag_edit_title)
@@ -383,14 +409,77 @@ class BatchTagEditorActivity : AppCompatActivity() {
                         input.text.toString().isNotBlank() -> changes[field] = input.text.toString()
                     }
                 }
-
-                if (changes.isEmpty()) {
+                val extraChanges = mutableMapOf<String, String>()
+                extraInputs.forEach { (key, input) ->
+                    when {
+                        key in clearExtraFields -> extraChanges[key] = ""
+                        input.text.toString().isNotBlank() -> extraChanges[key] = input.text.toString()
+                    }
+                }
+                val replayChanges = mutableMapOf<String, String>()
+                for ((key, input) in replayInputs) {
+                    val raw = input.text.toString().trim()
+                    when {
+                        key in clearReplayFields -> replayChanges[key] = ""
+                        raw.isNotEmpty() -> {
+                            val normalized = if (key.endsWith("GAIN")) {
+                                code.name.monkey.retromusic.util.ReplayGainFormatter.normalizarGain(raw)
+                            } else {
+                                code.name.monkey.retromusic.util.ReplayGainFormatter.normalizarPeak(raw)
+                            }
+                            if (normalized == null) {
+                                val message = if (key.endsWith("GAIN")) {
+                                    R.string.replaygain_track_gain_invalid
+                                } else {
+                                    R.string.replaygain_track_peak_invalid
+                                }
+                                showToast(message, Toast.LENGTH_LONG)
+                                return@setPositiveButton
+                            }
+                            replayChanges[key] = normalized
+                        }
+                    }
+                }
+                if (changes.isEmpty() && extraChanges.isEmpty() && replayChanges.isEmpty()) {
                     showToast(R.string.batch_tag_no_changes, Toast.LENGTH_SHORT)
                     return@setPositiveButton
                 }
+                showPreviewDialog(
+                    changes,
+                    etTitle.text.toString(),
+                    etArtist.text.toString(),
+                    etAlbum.text.toString(),
+                    etGenre.text.toString(),
+                    etYear.text.toString(),
+                    extraChanges,
+                    replayChanges
+                )
+            }
+            .show()
+    }
 
-                showPreviewDialog(changes, etTitle.text.toString(), etArtist.text.toString(),
-                    etAlbum.text.toString(), etGenre.text.toString(), etYear.text.toString())
+    private fun showClearLiteralFieldsDialog(
+        inputs: Map<String, android.widget.EditText>,
+        clearExtraFields: MutableSet<String>,
+        clearReplayFields: MutableSet<String>
+    ) {
+        val fields = inputs.keys.toList()
+        val selected = (clearExtraFields + clearReplayFields).toMutableSet()
+        val checked = BooleanArray(fields.size) { index -> fields[index] in selected }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.batch_tag_clear_extra_fields)
+            .setMultiChoiceItems(fields.toTypedArray(), checked) { _, index, isChecked ->
+                val field = fields[index]
+                if (isChecked) selected += field else selected -= field
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.batch_tag_clear_fields_apply) { _, _ ->
+                clearExtraFields.clear()
+                clearReplayFields.clear()
+                selected.forEach { field ->
+                    if (field == "COPYRIGHT") clearExtraFields += field else clearReplayFields += field
+                    inputs[field]?.setText("")
+                }
             }
             .show()
     }
@@ -420,7 +509,9 @@ class BatchTagEditorActivity : AppCompatActivity() {
     /** Muestra el preview del diff para cada archivo seleccionado. */
     private fun showPreviewDialog(
         changes: Map<JaudioFieldKey, String>,
-        newTitle: String, newArtist: String, newAlbum: String, newGenre: String, newYear: String
+        newTitle: String, newArtist: String, newAlbum: String, newGenre: String, newYear: String,
+        extraChanges: Map<String, String>,
+        replayChanges: Map<String, String>
     ) {
         val lines = mutableListOf<String>()
         for (path in selectedPaths) {
@@ -433,6 +524,14 @@ class BatchTagEditorActivity : AppCompatActivity() {
                 if (currentValue != newValue) {
                     val displayedValue = newValue.ifEmpty { getString(R.string.batch_tag_empty_value) }
                     sb.append("    ${fieldName(field)}: \"$currentValue\" → \"$displayedValue\"\n")
+                    changed = true
+                }
+            }
+            for ((field, newValue) in extraChanges + replayChanges) {
+                val currentValue = readLiteralTag(path, field).orEmpty()
+                if (currentValue != newValue) {
+                    val displayedValue = newValue.ifEmpty { getString(R.string.batch_tag_empty_value) }
+                    sb.append("    $field: \"$currentValue\" → \"$displayedValue\"\n")
                     changed = true
                 }
             }
@@ -449,7 +548,16 @@ class BatchTagEditorActivity : AppCompatActivity() {
             .setMessage(lines.joinToString("\n"))
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.batch_tag_apply_preview) { _, _ ->
-                applyChanges(changes, newTitle, newArtist, newAlbum, newGenre, newYear)
+                applyChanges(
+                    changes,
+                    newTitle,
+                    newArtist,
+                    newAlbum,
+                    newGenre,
+                    newYear,
+                    extraChanges,
+                    replayChanges
+                )
             }
             .show()
     }
@@ -457,7 +565,9 @@ class BatchTagEditorActivity : AppCompatActivity() {
     /** Escribe los cambios en los archivos seleccionados y guarda snapshot para undo. */
     private fun applyChanges(
         changes: Map<JaudioFieldKey, String>,
-        newTitle: String, newArtist: String, newAlbum: String, newGenre: String, newYear: String
+        newTitle: String, newArtist: String, newAlbum: String, newGenre: String, newYear: String,
+        extraChanges: Map<String, String>,
+        replayChanges: Map<String, String>
     ) {
         lifecycleScope.launch {
             val snapshots = createPersistentUndo(selectedPaths.toList())
@@ -466,11 +576,15 @@ class BatchTagEditorActivity : AppCompatActivity() {
                 return@launch
             }
             if (snapshots.isNotEmpty()) installUndoSnapshot(snapshots)
-            applyChangesWithSnapshots(changes)
+            applyChangesWithSnapshots(changes, extraChanges, replayChanges)
         }
     }
 
-    private fun applyChangesWithSnapshots(changes: Map<JaudioFieldKey, String>) {
+    private fun applyChangesWithSnapshots(
+        changes: Map<JaudioFieldKey, String>,
+        extraChanges: Map<String, String>,
+        replayChanges: Map<String, String>
+    ) {
         val fieldKeyValueMap = LinkedHashMap<JaudioFieldKey, String>()
         for ((field, value) in changes) {
             fieldKeyValueMap[field] = value
@@ -479,7 +593,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
         val entries = selectedPaths.map { path -> path to fieldKeyValueMap.toMap() }
 
         if (VersionUtils.hasR()) {
-            writeBatchViaSaf(entries, BatchSafAction.APPLY)
+            writeBatchViaSaf(entries, BatchSafAction.APPLY, replayChanges, extraChanges)
             return
         }
 
@@ -497,7 +611,11 @@ class BatchTagEditorActivity : AppCompatActivity() {
         val info = code.name.monkey.retromusic.model.AudioTagInfo(
             filePaths = safeEntries.map { it.first },
             fieldKeyValueMap = fieldKeyValueMap,
-            artworkInfo = null
+            artworkInfo = null,
+            replayGainExtraValues = replayChanges.takeIf { it.isNotEmpty() },
+            replayGainDeleteMissing = replayChanges.values.any { it.isEmpty() },
+            extraFieldValues = extraChanges.takeIf { it.isNotEmpty() },
+            extraFieldDeleteMissing = extraChanges.values.any { it.isEmpty() }
         )
 
         lifecycleScope.launch {
@@ -546,7 +664,9 @@ class BatchTagEditorActivity : AppCompatActivity() {
      */
     private fun writeBatchViaSaf(
         entries: List<Pair<String, Map<JaudioFieldKey, String>>>,
-        action: BatchSafAction
+        action: BatchSafAction,
+        replayChanges: Map<String, String> = emptyMap(),
+        extraChanges: Map<String, String> = emptyMap()
     ) {
         lifecycleScope.launch {
             val (safeEntries, omitidas) = filtrarNoVault(entries)
@@ -571,7 +691,11 @@ class BatchTagEditorActivity : AppCompatActivity() {
                         filePaths = listOf(path),
                         fieldKeyValueMap = changes,
                         artworkInfo = null,
-                        fileUris = listOf(uri)
+                        fileUris = listOf(uri),
+                        replayGainExtraValues = replayChanges.takeIf { it.isNotEmpty() },
+                        replayGainDeleteMissing = replayChanges.values.any { it.isEmpty() },
+                        extraFieldValues = extraChanges.takeIf { it.isNotEmpty() },
+                        extraFieldDeleteMissing = extraChanges.values.any { it.isEmpty() }
                     )
                     val files = TagWriter.writeTagsToFilesR(
                         this@BatchTagEditorActivity,
@@ -719,6 +843,10 @@ class BatchTagEditorActivity : AppCompatActivity() {
                 }.toMutableList()
                 var restored = 0
                 for (snapshot in safeSnapshots) {
+                    if (snapshot.artworkCaptured && snapshot.artworkBytes() == null) {
+                        remaining += snapshot
+                        continue
+                    }
                     val info = AudioTagInfo(
                         filePaths = listOf(snapshot.path),
                         fieldKeyValueMap = snapshot.standardValues(),
@@ -726,7 +854,10 @@ class BatchTagEditorActivity : AppCompatActivity() {
                         replayGainExtraValues = snapshot.replayGainValues(),
                         replayGainDeleteMissing = true,
                         extraFieldValues = snapshot.extraValues(),
-                        extraFieldDeleteMissing = true
+                        extraFieldDeleteMissing = true,
+                        artworkBytes = snapshot.artworkBytes(),
+                        artworkMimeTypes = snapshot.artworkMimeTypes(),
+                        artworkReplace = snapshot.artworkCaptured
                     )
                     if (TagWriter.writeTagsToFiles(this@BatchTagEditorActivity, info)) {
                         restored++
@@ -770,6 +901,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
             val pending = withContext(Dispatchers.IO) {
                 val pairs = mutableListOf<Pair<Uri, File>>()
                 for (snapshot in safeSnapshots) {
+                    if (snapshot.artworkCaptured && snapshot.artworkBytes() == null) continue
                     val uri = resolveUri(snapshot.path) ?: continue
                     val info = AudioTagInfo(
                         filePaths = listOf(snapshot.path),
@@ -779,7 +911,10 @@ class BatchTagEditorActivity : AppCompatActivity() {
                         replayGainExtraValues = snapshot.replayGainValues(),
                         replayGainDeleteMissing = true,
                         extraFieldValues = snapshot.extraValues(),
-                        extraFieldDeleteMissing = true
+                        extraFieldDeleteMissing = true,
+                        artworkBytes = snapshot.artworkBytes(),
+                        artworkMimeTypes = snapshot.artworkMimeTypes(),
+                        artworkReplace = snapshot.artworkCaptured
                     )
                     val files = TagWriter.writeTagsToFilesR(this@BatchTagEditorActivity, info)
                     val cache = files.firstOrNull() ?: continue
@@ -805,6 +940,24 @@ class BatchTagEditorActivity : AppCompatActivity() {
 
     private fun updateUndoButton() {
         binding.btnUndo.isEnabled = undoSnapshot.isNotEmpty() || persistentUndoSnapshots.isNotEmpty()
+    }
+
+    private fun readLiteralTag(path: String, key: String): String? {
+        return try {
+            val tag = AudioFileIO.read(File(path)).tagOrCreateAndSetDefault
+            val candidates = if (key == "COPYRIGHT") listOf(key, "TCOP") else listOf(key)
+            for (candidate in candidates) {
+                val direct = runCatching { tag.getFirst(candidate) }.getOrNull()
+                if (direct != null) return direct
+            }
+            for (field in tag.getFields("TXXX")) {
+                val body = (field as? AbstractID3v2Frame)?.body as? FrameBodyTXXX ?: continue
+                if (body.description.equals(key, ignoreCase = true)) return body.text
+            }
+            null
+        } catch (e: Exception) {
+            null
+        }
     }
 
     /** Lee los tags actuales de un archivo. */

@@ -7,6 +7,8 @@
     <string name="tag_automation_semi">Semiautomático: elegir candidata</string>
     <string name="tag_automation_choose">Elegir candidata</string>
     <string name="tag_automation_undo">Deshacer</string>
+    <string name="tag_automation_pending">Cola de pendientes</string>
+    <string name="tag_automation_pending_empty">No hay canciones pendientes.</string>
     <string name="tag_automation_skip">Saltar</string>
     <string name="tag_automation_include_tagged">Incluir canciones previamente etiquetadas</string>
     <string name="tag_automation_current">%1$s — %2$s · %3$s</string>
@@ -34,10 +36,16 @@
     <string name="tag_automation_confirm_automatic">Aplicar %1$d cambios automáticamente?</string>
     <string name="tag_automation_confirm_message">Se guardará un backup previo y se aplicarán los metadatos de las coincidencias sobre %1$d%%.</string>
     <string name="tag_automation_apply">Aplicar</string>
+    <string name="tag_automation_apply_reviewed">Aplicar después de revisarla</string>
     <string name="tag_automation_applied">%1$d canciones actualizadas, %2$d con errores.</string>
     <string name="tag_automation_apply_failed">No se pudo aplicar la sugerencia.</string>
     <string name="tag_automation_backup_error">No se pudo guardar el backup previo; no se modificaron archivos.</string>
     <string name="tag_automation_candidate">%1$d%% · %2$s — %3$s</string>
+    <string name="tag_automation_candidate_ai">IA · %1$s — %2$s</string>
+    <string name="tag_automation_ai_short">Sugerir con IA</string>
+    <string name="tag_automation_ai_title">Sugerencia de metadatos con IA</string>
+    <string name="tag_automation_ai_working">Consultando IA… revisarás la propuesta antes de guardarla.</string>
+    <string name="tag_automation_ai_error">No se pudo obtener una sugerencia: %1$s</string>
     <string name="tag_automation_candidate_detail">%1$s · %2$s</string>
     <string name="tag_automation_row_detail">%1$s · %2$s</string>
     <string name="tag_automation_no_candidates">Sin candidatas: se agrego a pendientes.</string>

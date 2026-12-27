@@ -23,12 +23,18 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 private const val COVER_USER_AGENT = "RetroMusicPlayer-DJIA/1.0 (offline local player)"
+
+data class DownloadedImage(
+    val bytes: ByteArray,
+    val mimeType: String
+)
 
 data class OnlineTrackCandidate(
     val title: String?,
@@ -100,6 +106,50 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
             throw e
         } catch (e: Exception) {
             // Best-effort: la app funciona sin portada online.
+            null
+        }
+    }
+
+    suspend fun downloadImage(url: String): DownloadedImage? = withContext(Dispatchers.IO) {
+        if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) {
+            return@withContext null
+        }
+        try {
+            HttpRateLimiter.acquire(HttpRateLimiter.COVER_ART, HttpRateLimiter.COVER_ART_INTERVAL_MS)
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", COVER_USER_AGENT)
+                .get()
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful || response.contentLength() > MAX_IMAGE_BYTES.toLong()) {
+                    return@withContext null
+                }
+                val contentType = response.header("Content-Type")
+                    ?.substringBefore(';')
+                    ?.trim()
+                    ?.lowercase(Locale.ROOT)
+                if (contentType?.startsWith("image/") != true) return@withContext null
+                val input = response.body?.byteStream() ?: return@withContext null
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                input.use { stream ->
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > MAX_IMAGE_BYTES) return@withContext null
+                        output.write(buffer, 0, count)
+                    }
+                }
+                output.toByteArray().takeIf { it.isNotEmpty() }?.let {
+                    DownloadedImage(it, contentType.orEmpty())
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             null
         }
     }
@@ -291,6 +341,7 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
         private const val MAX_ATTEMPTS = 3
         private const val BASE_RETRY_MS = 1000L
         private const val RETRY_JITTER_MS = 400L
+        private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
         private val RETRYABLE_CODES = setOf(429, 503, 502, 408)
 
         /** URL directa de Cover Art Archive para un MBID de release. */
