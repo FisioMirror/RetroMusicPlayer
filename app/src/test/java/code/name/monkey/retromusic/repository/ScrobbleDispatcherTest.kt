@@ -184,7 +184,7 @@ class ScrobbleDispatcherTest {
     @Test
     fun onTrackFinished_listenBrainz500_mantieneEnColaConBackoff() = runBlocking {
         enableListenBrainz()
-        listenBrainz.responder = {
+        listenBrainz.responder = { _, _ ->
             Response.error(500, "sin servicio".toResponseBody(JSON))
         }
         val before = System.currentTimeMillis()
@@ -205,7 +205,7 @@ class ScrobbleDispatcherTest {
     @Test
     fun onTrackFinished_listenBrainz401_cuentaFalloDuroSinDescartarAlPrimero() = runBlocking {
         enableListenBrainz()
-        listenBrainz.responder = {
+        listenBrainz.responder = { _, _ ->
             Response.error(401, "{\"code\":401,\"error\":\"invalid token\"}".toResponseBody(JSON))
         }
 
@@ -224,7 +224,7 @@ class ScrobbleDispatcherTest {
     @Test
     fun onTrackFinished_listenBrainz429_programaReintento() = runBlocking {
         enableListenBrainz()
-        listenBrainz.responder = {
+        listenBrainz.responder = { _, _ ->
             Response.error(429, "{\"error\":\"rate limit\"}".toResponseBody(JSON))
         }
         val before = System.currentTimeMillis()
@@ -244,7 +244,7 @@ class ScrobbleDispatcherTest {
     @Test
     fun onTrackFinished_lastFmExitoso_firmaYEnviaElScrobble() = runBlocking {
         enableLastFm()
-        lastFm.responder = {
+        lastFm.responder = { _ ->
             Response.success("{\"scrobbles\":{\"accepted\":1,\"ignored\":0}}".toResponseBody(JSON))
         }
         val event = event()
@@ -276,7 +276,7 @@ class ScrobbleDispatcherTest {
     @Test
     fun onTrackFinished_lastFmRateLimit29_backoffDe5Minutos() = runBlocking {
         enableLastFm()
-        lastFm.responder = {
+        lastFm.responder = { _ ->
             Response.success("{\"error\":29,\"message\":\"Rate limit exceeded\"}".toResponseBody(JSON))
         }
         val before = System.currentTimeMillis()
@@ -296,7 +296,7 @@ class ScrobbleDispatcherTest {
     @Test
     fun onTrackFinished_lastFmError10_descartaInmediato() = runBlocking {
         enableLastFm()
-        lastFm.responder = {
+        lastFm.responder = { _ ->
             Response.success("{\"error\":10,\"message\":\"Invalid API key\"}".toResponseBody(JSON))
         }
 

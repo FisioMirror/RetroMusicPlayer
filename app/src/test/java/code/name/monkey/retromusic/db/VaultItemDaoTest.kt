@@ -39,7 +39,7 @@ class VaultItemDaoTest {
 
     @Before
     fun setUp() {
-        val context = RuntimeEnvironment.getApplication<Context>()
+        val context = RuntimeEnvironment.getApplication()
         database = Room.inMemoryDatabaseBuilder(context, RetroDatabase::class.java)
             .allowMainThreadQueries()
             .build()
