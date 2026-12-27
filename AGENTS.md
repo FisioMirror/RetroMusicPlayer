@@ -66,3 +66,143 @@ Guidance for coding agents working in this repository.
 - Keep changes scoped; do not perform broad rewrites, dependency upgrades, or style-only churn unless requested.
 - Match surrounding Kotlin/Java style and resource organization. This repo has both Kotlin and Java; prefer the local file's existing language and style.
 - For significant features or refactors, follow `CONTRIBUTING.md`: confirm the direction before investing in a large implementation.
+
+---
+
+## 📋 TRABAJO EN ESTE REPOSITORIO — Guía para Agentes
+
+Si vas a trabajar en este repositorio, lee **primero** `CONTEXTO.md` y `AGENTS_COORD.md`. A continuación un resumen rápido de las reglas más importantes.
+
+### 🎯 Estado actual del proyecto
+
+| Fase | Funciones | Estado |
+|------|-----------|--------|
+| **Fase 1** | N13 (Centro de tareas), F6 (backup cifrado), A8 (restaurar original SAF), I3 (suite de tests JVM con Robolectric), F3 (metadatos del baúl), F4 (PIN/bloqueo), F1 (importar al baúl) | ✅ **100% cerrada** — CI verde, 547 tests, 0 fallos |
+| **Fase 2** | DJ-A1 (crossfade adaptativo), DJ-A4 (silencios/intro-outro), DJ-B1 a DJ-B6, DJ-D1 a DJ-D4, E1 (aviso doble scrobble Pano), A2 (persistir descartes), K1-K3/N3 (importación asistida) | 🚧 **En curso** — algunas funciones implementadas, otras pendientes |
+
+### 📜 Reglas globales (obligatorias)
+
+| Regla | Qué significa |
+|-------|---------------|
+| **Regla 13** | No saltar entre funciones incompletas. Dejar cada función al 100% (verificada en CI o dispositivo) antes de pasar a la siguiente. |
+| **Regla 9** | Nada se borra sin confirmación explícita del usuario. Los archivos originales nunca se eliminan sin verificación SHA-256 previa. |
+| **Regla C2** | Credenciales y preferencias sensibles nunca se escriben en código fuente ni se loguean. |
+| **Build local** | No hay build local (falta SDK 36/aapt2 x86-64/JDK 21). Toda compilación y tests corren en **GitHub Actions**. |
+| **Identidad de commit** | `FisioMirror <FisioMirror@users.noreply.github.com>` |
+| **Token GitHub** | En `/public/projects/.infra/secrets.env` (no imprimir en logs ni chat) |
+| **Token ntfy** | En `/public/.config/opencode/.env` (para avisos push) |
+| **ADB del dispositivo** | Poco X4 Pro, Android 13, arm64-v8a. Puerto variable (buscar en 30000-49999 si cambia). Actualmente: `127.0.0.1:39689` |
+| **No usar** | `am force-stop com.foxdebug.acode`; `pgrep`/`pkill` no fiables en proot (usar escaneo `/proc`) |
+
+---
+
+## 🗂️ Archivos que todo agente debe conocer
+
+| Archivo | Propósito |
+|---------|-----------|
+| `CONTEXTO.md` | Reglas globales, estado de funcionalidades, archivos relevantes, flujo de trabajo CI+dispositivo |
+| `AGENTS_COORD.md` | Tablero de tareas (quién hace qué, estado, bloqueos) |
+| `AGENTS_CLAIMS.md` | Reclamos de archivos (quién está tocando qué, para no pisarse) |
+| `AGENTS_COORD_STRATEGY.md` | Estrategia de trabajo multi-agente (claims, plantillas, checkpoints) |
+| `FEATURE_INVENTORY.md` | Inventario completo de funcionalidades con estados |
+| `docs/IMPLEMENTATION_MAP.md` | Cómo implementar cada función (más eficiente) |
+| `docs/AUDIT_FEATURES.md` | Auditoría funcional (veredicto por ID) |
+| `docs/DJ_IA_PLAN.md` | Plan DJ IA (bloques A/B/C, roadmap) |
+| `docs/research/01`–`09` | Investigación detallada por tema |
+
+---
+
+## 🔧 Flujo de trabajo (CI + dispositivo)
+
+### 1. Commit y push
+```bash
+git add -A <archivos>
+git -c user.name=FisioMirror -c user.email=FisioMirror@users.noreply.github.com commit -m "feat(T2): descripción"
+git push fork copilot-integracion
+git push "https://x-access-token:${GITHUB_TOKEN}@github.com/FisioMirror/RetroMusicPlayer-build.git" HEAD:refs/heads/copilot-integracion
+```
+
+### 2. Disparar CI
+```bash
+curl -sS -X POST -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/FisioMirror/RetroMusicPlayer-build/actions/workflows/build-apk.yml/dispatches" -d '{"ref":"copilot-integracion"}'
+```
+
+### 3. Verificar CI
+```bash
+curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/FisioMirror/RetroMusicPlayer-build/actions/workflows/463330553/runs?per_page=1"
+```
+
+### 4. Descargar APK
+```bash
+# Obtener ID del artifact
+curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/FisioMirror/RetroMusicPlayer-build/actions/runs/<RUN_ID>/artifacts"
+# Descargar ZIP
+curl -sS -L -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/FisioMirror/RetroMusicPlayer-build/actions/artifacts/<ARTIFACT_ID>/zip" -o retro_apk.zip
+```
+
+### 5. Instalar en el Poco X4 Pro
+```bash
+adb kill-server && adb start-server && adb connect 127.0.0.1:39689
+adb -s 127.0.0.1:39689 install -r retro_apk/normal/debug/app-normal-debug.apk
+```
+
+### 6. Verificar en dispositivo
+```bash
+# Ver si la app está en primer plano
+adb -s 127.0.0.1:39689 shell dumpsys activity activities | grep -E "ResumedActivity|topResumedActivity"
+
+# Dump de UI (accesibilidad)
+ADB_DEV=127.0.0.1:39689 python3 /tmp/opencode/uihelper.py dump
+
+# Ver base de datos (copiar WAL+SHM+DB juntos)
+adb -s 127.0.0.1:39689 exec-out "run-as code.name.monkey.retromusic.debug cat databases/playlist.db" > /tmp/playlist.db
+python3 -c "import sqlite3; con = sqlite3.connect('/tmp/playlist.db'); print(list(con.execute('SELECT * FROM vault_items')))"
+```
+
+---
+
+## 🔧 Coordinación multi-agente
+
+Si vas a trabajar en este repositorio junto con otros agentes:
+
+1. **Lee primero** `AGENTS_COORD.md` y `AGENTS_CLAIMS.md`.
+2. **Reclama el archivo** que vas a tocar en `AGENTS_CLAIMS.md` antes de empezar.
+3. **Cuando termines**, marca el archivo como `✅ Completo` en `AGENTS_CLAIMS.md`.
+4. **Si necesitas un archivo que otro agente tiene**, espera a que lo libere o coordina directamente.
+5. **Commits atómicos**: cada agente commitea sus propios cambios con mensaje descriptivo.
+6. **CI antes de declarar completo**: espera a que el CI pase antes de marcar una tarea como terminada.
+
+---
+
+## 📂 Estructura principal del código
+
+| Ruta | Qué contiene |
+|------|-------------|
+| `app/src/main/java/code/name/monkey/retromusic/fragments/stats/` | Baúl privado, estadísticas, Wrapped, importación asistida |
+| `app/src/main/java/code/name/monkey/retromusic/service/vault/` | Cifrado del baúl (AES-GCM, Android Keystore) |
+| `app/src/main/java/code/name/monkey/retromusic/service/djia/` | Motor DJ IA (sesiones, smart mix, anti-fatiga, voz) |
+| `app/src/main/java/code/name/monkey/retromusic/repository/` | Scrobbling (ListenBrainz/Last.fm), colas, duplicados |
+| `app/src/main/java/code/name/monkey/retromusic/service/` | Reproductor, crossfade, ambiente (C3) |
+| `app/src/main/java/code/name/monkey/retromusic/service/tasks/` | Centro de tareas (N13) |
+| `app/src/main/java/code/name/monkey/retromusic/db/` | Room Database, migraciones, entidades |
+| `app/src/main/java/code/name/monkey/retromusic/util/` | Utilidades (TitleCleaner, ScrobbleKeyProvider, PanoScrobblerDetector) |
+| `app/src/main/res/xml/pref_scrobble.xml` | Preferencias de scrobbling |
+| `app/src/main/res/values/strings.xml` | Strings de la app |
+| `app/src/main/AndroidManifest.xml` | Manifiesto (incluye `tools:overrideLibrary` para MediaPipe) |
+| `app/build.gradle.kts` | Build (incluye Robolectric 4.16.1) |
+
+---
+
+## ✅ Checklist antes de commitear
+
+- [ ] `python3 /tmp/opencode/validate_kotlin.py <archivos_modificados>` pasa
+- [ ] No hay archivos en conflicto con otros agentes (revisar `AGENTS_CLAIMS.md`)
+- [ ] El commit tiene mensaje descriptivo con el ID de la tarea (ej: `feat(T2): ...`)
+- [ ] Se actualizó `AGENTS_CLAIMS.md` liberando los archivos reclamados
+- [ ] El CI pasó (verificar en GitHub Actions)
+
+---
+
+**Última actualización:** 27-dic-2026  
+**Rama:** `copilot-integracion`  
+**Último commit verde:** `bed28eb` (Fase 1 completa)
