@@ -639,6 +639,7 @@
     <string name="task_center_empty">No hay tareas recientes.</string>
     <string name="task_center_clear_finished">Quitar terminadas</string>
     <string name="task_center_pref_summary">Ver, pausar o cancelar descargas, análisis y modelos en curso.</string>
+    <string name="task_center_error_open">No se pudo abrir el Centro de tareas: %1$s</string>
     <string name="task_state_running">En curso</string>
     <string name="task_state_paused">En pausa</string>
     <string name="task_state_completed">Completada</string>
@@ -927,6 +928,7 @@
     <string name="vault_backup_import_done">%1$d canciones restauradas; los duplicados se omitieron.</string>
     <string name="vault_backup_export_failed">No se pudo crear el respaldo cifrado.</string>
     <string name="vault_backup_import_failed">No se pudo restaurar: contraseña incorrecta o respaldo dañado.</string>
+    <string name="vault_backup_dialog_error">Error: %1$s</string>
 
     <!-- C2 — botón que dispara el análisis de audio (YAMNet) -->
     <string name="action_audio_analyze">Analizar audio con IA</string>

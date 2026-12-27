@@ -169,7 +169,11 @@ class OtherSettingsFragment : AbsSettingsFragment() {
 
         // N13: centro de tareas (análisis, descargas, modelos) con pausa/cancelación.
         findPreference<Preference>("open_task_center")?.setOnPreferenceClickListener {
-            startActivity(Intent(requireContext(), TaskCenterActivity::class.java))
+            try {
+                startActivity(Intent(requireContext(), TaskCenterActivity::class.java))
+            } catch (e: Exception) {
+                showToast(getString(R.string.task_center_error_open, e.message.orEmpty()))
+            }
             true
         }
 

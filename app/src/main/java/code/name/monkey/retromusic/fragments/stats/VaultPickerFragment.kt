@@ -545,25 +545,35 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
             .setPositiveButton(android.R.string.ok, null)
             .create()
         dialog.setOnShowListener {
-            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-                if (passwordInput.text.length < 8) {
-                    passwordInput.error = getString(R.string.vault_backup_password_short)
-                    return@setOnClickListener
+            val positive = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+            if (positive == null) {
+                Log.e(TAG, "Positive button not found in backup password dialog")
+                return@setOnShowListener
+            }
+            positive.setOnClickListener {
+                try {
+                    if (passwordInput.text.length < 8) {
+                        passwordInput.error = getString(R.string.vault_backup_password_short)
+                        return@setOnClickListener
+                    }
+                    val password = passwordInput.text.toString().toCharArray()
+                    val confirmation = confirmationInput?.text?.toString()?.toCharArray()
+                    if (confirmation != null && !password.contentEquals(confirmation)) {
+                        confirmation.fill('\u0000')
+                        password.fill('\u0000')
+                        confirmationInput?.error =
+                            getString(R.string.vault_backup_password_mismatch)
+                        return@setOnClickListener
+                    }
+                    confirmation?.fill('\u0000')
+                    passwordInput.text.clear()
+                    confirmationInput?.text?.clear()
+                    dialog.dismiss()
+                    runBackupOperation(uri, password, exporting)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Backup password dialog error: ${e.javaClass.simpleName}", e)
+                    showToast(getString(R.string.vault_backup_dialog_error, e.message.orEmpty()))
                 }
-                val password = passwordInput.text.toString().toCharArray()
-                val confirmation = confirmationInput?.text?.toString()?.toCharArray()
-                if (confirmation != null && !password.contentEquals(confirmation)) {
-                    confirmation.fill('\u0000')
-                    password.fill('\u0000')
-                    confirmationInput?.error =
-                        getString(R.string.vault_backup_password_mismatch)
-                    return@setOnClickListener
-                }
-                confirmation?.fill('\u0000')
-                passwordInput.text.clear()
-                confirmationInput?.text?.clear()
-                dialog.dismiss()
-                runBackupOperation(uri, password, exporting)
             }
         }
         dialog.show()
