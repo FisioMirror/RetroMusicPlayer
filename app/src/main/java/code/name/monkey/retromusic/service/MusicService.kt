@@ -13,6 +13,8 @@
  */
 package code.name.monkey.retromusic.service
 
+import code.name.monkey.retromusic.service.sleep.SleepFadeOut
+import code.name.monkey.retromusic.service.sleep.SleepTimerController
 import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -142,6 +144,17 @@ class MusicService : MediaBrowserServiceCompat(),
 
     @JvmField
     var pendingQuit = false
+
+    /** N7 — fundido de salida del temporizador de apagado. */
+    private val sleepFadeOut by lazy {
+        SleepFadeOut(
+            setVolume = { v -> playbackManager.playback?.setVolume(v) },
+            onFinished = {
+                SleepTimerController.markFinished(this@MusicService)
+                quit()
+            }
+        )
+    }
 
     private var isQuitting = false
 
@@ -736,10 +749,26 @@ class MusicService : MediaBrowserServiceCompat(),
                     ACTION_SKIP -> playNextSong(true)
                     ACTION_STOP, ACTION_QUIT -> {
                         pendingQuit = false
+                        sleepFadeOut.cancel(restoreVolume = false)
+                        if (intent.action == ACTION_QUIT) SleepTimerController.markFinished(this@MusicService)
                         quit()
                     }
 
-                    ACTION_PENDING_QUIT -> pendingQuit = true
+                    ACTION_PENDING_QUIT -> {
+                        pendingQuit = true
+                        SleepTimerController.markFinished(this@MusicService)
+                    }
+
+                    // N7: fundido gradual antes de cerrar por el temporizador.
+                    SleepTimerController.ACTION_SLEEP_FADE -> {
+                        val fadeMs = intent.getLongExtra(SleepTimerController.EXTRA_FADE_MS, 0L)
+                        if (isPlaying) sleepFadeOut.start(fadeMs) else {
+                            SleepTimerController.markFinished(this@MusicService)
+                            quit()
+                        }
+                    }
+
+                    SleepTimerController.ACTION_SLEEP_CANCEL -> sleepFadeOut.cancel()
                     TOGGLE_FAVORITE -> toggleFavorite()
                 }
             }

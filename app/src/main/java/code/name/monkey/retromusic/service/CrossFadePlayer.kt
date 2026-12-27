@@ -20,6 +20,7 @@ import code.name.monkey.retromusic.service.vault.playbackUri
 import code.name.monkey.retromusic.service.djia.DjAdaptiveCrossfade
 import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.djia.SilenceDetector
+import code.name.monkey.retromusic.service.loudness.LoudnessPlayback
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackPitch
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackSpeed
@@ -59,10 +60,29 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
     private var crossFadeDuration = PreferenceUtil.crossFadeDuration
     var isCrossFading = false
 
+    /** N6 — factor de normalización (ReplayGain/R128/LUFS) de la pista cargada en cada MediaPlayer. */
+    private val loudnessGains = ConcurrentHashMap<MediaPlayer, Float>()
+
+    /** N6 — songs cargadas en cada MediaPlayer, para recalcular si cambian los ajustes. */
+    private val loadedSongs = ConcurrentHashMap<MediaPlayer, Song>()
+
+    /** Último volumen pedido por el fader/ducking (antes de aplicar ambiente y normalización). */
+    private var requestedVolume = 1f
+
+    private val loudnessListener: () -> Unit = {
+        loadedSongs.forEach { (mp, song) ->
+            loudnessGains[mp] = LoudnessPlayback.resolve(context, song, vaultPlaybackCopies[mp]).factor
+        }
+        if (!isCrossFading) applyVolume(requestedVolume)
+    }
+
+    private fun loudnessGain(mp: MediaPlayer?): Float = mp?.let { loudnessGains[it] } ?: 1f
+
     init {
         player1.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
         player2.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
         currentPlayer = CurrentPlayer.PLAYER_ONE
+        LoudnessPlayback.addListener(loudnessListener)
     }
 
     override fun start(): Boolean {
@@ -88,6 +108,9 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
         getNextPlayer()?.release()
         clearVaultPlaybackCopies()
         durationListener.cancel()
+        LoudnessPlayback.removeListener(loudnessListener)
+        loudnessGains.clear()
+        loadedSongs.clear()
     }
 
     override fun stop() {
@@ -136,7 +159,12 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
 
     override fun setVolume(vol: Float): Boolean {
         cancelFade()
-        val effectiveVol = vol * ambientVolumeFactor
+        requestedVolume = vol
+        return applyVolume(vol)
+    }
+
+    private fun applyVolume(vol: Float): Boolean {
+        val effectiveVol = vol * ambientVolumeFactor * loudnessGain(getCurrentPlayer())
         return try {
             getCurrentPlayer()?.setVolume(effectiveVol, effectiveVol)
             true
@@ -164,7 +192,7 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
             getCurrentPlayer()?.let {
                 // setDataSourceImpl descifra VaultSong a una caché privada temporal; el resto
                 // sigue usando las rutas habituales de MediaStore o archivos locales.
-                setDataSourceImpl(it, song.playbackUri().toString()) { success ->
+                setDataSourceImpl(it, song.playbackUri().toString(), song) { success ->
                     mIsInitialized = success
                     completion(success)
                 }
@@ -292,6 +320,8 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
             fadeInMp = fadeInMp,
             fadeOutMp = fadeOutMp,
             fadeDurationMs = fadeDurationMs,
+            fadeInGain = loudnessGain(fadeInMp) * ambientVolumeFactor,
+            fadeOutGain = loudnessGain(fadeOutMp) * ambientVolumeFactor,
             endAction = {
                 crossFadeAnimator = null
                 durationListener.start()
@@ -376,7 +406,7 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
                         return
                     }
                     nextDataSource = null
-                    setDataSourceImpl(player, nextSong.playbackUri().toString()) { success ->
+                    setDataSourceImpl(player, nextSong.playbackUri().toString(), nextSong) { success ->
                         if (success) switchPlayer()
                     }
 
@@ -418,6 +448,7 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
     private fun setDataSourceImpl(
         player: MediaPlayer,
         path: String,
+        song: Song? = null,
         completion: (success: Boolean) -> Unit,
     ) {
         player.reset()
@@ -446,6 +477,19 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
             )
             player.playbackParams =
                 PlaybackParams().setSpeed(playbackSpeed).setPitch(playbackPitch)
+            // N6: normalización por pista (solo lectura de tags; nunca toca el archivo).
+            if (song != null) {
+                loadedSongs[player] = song
+                loudnessGains[player] =
+                    LoudnessPlayback.resolve(context, song, playbackFile).factor
+            } else {
+                loadedSongs.remove(player)
+                loudnessGains.remove(player)
+            }
+            if (player == getCurrentPlayer() && !isCrossFading) {
+                val v = requestedVolume * ambientVolumeFactor * loudnessGain(player)
+                player.setVolume(v, v)
+            }
 
             player.setOnPreparedListener {
                 player.setOnPreparedListener(null)

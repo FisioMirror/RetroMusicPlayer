@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -12,13 +13,42 @@
         android:layout_gravity="center"
         android:layout_marginStart="8dp"
         android:paddingHorizontal="16dp"
-        android:paddingVertical="16dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="4dp"
         android:textAppearance="@style/TextViewHeadline6" />
+
+    <!-- N7: hora estimada de apagado / estado del fundido -->
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/timerHint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:paddingHorizontal="16dp"
+        android:paddingBottom="12dp"
+        android:textAppearance="@style/TextViewBody2"
+        tools:text="Se apaga a las 23:40" />
+
+    <!-- N7: atajos rápidos -->
+    <HorizontalScrollView
+        android:id="@+id/presetsScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/presets"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="16dp"
+            app:singleLine="true"
+            app:singleSelection="true" />
+    </HorizontalScrollView>
 
     <androidx.appcompat.widget.AppCompatSeekBar
         android:id="@+id/seekBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:max="180"
         android:maxHeight="3dp"
         android:paddingVertical="@dimen/seekbar_padding"
         android:splitTrack="false"
@@ -29,9 +59,18 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="8dp"
         android:layout_marginEnd="16dp"
         android:text="@string/finish_last_song"
+        android:textAppearance="@style/TextViewSubtitle1" />
+
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/fadeOut"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:text="@string/sleep_timer_fade_out"
         android:textAppearance="@style/TextViewSubtitle1" />
 
 </LinearLayout>

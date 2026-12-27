@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- N6: normalización de volumen al reproducir (ReplayGain / R128 / LUFS medido) -->
+    <string name="pref_title_replaygain_mode">Normalización de volumen</string>
+    <string name="pref_summary_replaygain_mode">Usa ReplayGain, R128 o el loudness medido por el DJ para que todas las pistas suenen parejas. Nunca modifica tus archivos.</string>
+    <string name="replaygain_mode_off">Apagada</string>
+    <string name="replaygain_mode_track">Por pista</string>
+    <string name="replaygain_mode_album">Por álbum</string>
+    <string name="replaygain_mode_smart">Inteligente (álbum si escuchás el disco seguido)</string>
+
+    <string name="pref_title_replaygain_preamp">Preamplificación</string>
+    <string name="pref_summary_replaygain_preamp">Ajuste global sobre la ganancia calculada. Valores negativos dejan más margen.</string>
+    <string name="pref_title_replaygain_untagged">Pistas sin datos de volumen</string>
+    <string name="pref_summary_replaygain_untagged">Atenuación para pistas sin ReplayGain ni análisis, así no suenan más fuerte que las normalizadas.</string>
+    <string name="pref_title_replaygain_prevent_clipping">Evitar saturación</string>
+    <string name="pref_summary_replaygain_prevent_clipping">Limita la ganancia con el pico de la pista para que nunca distorsione.</string>
+    <string name="pref_title_replaygain_use_measured">Usar loudness medido por el DJ</string>
+    <string name="pref_summary_replaygain_use_measured">Si una pista no tiene etiquetas, usa la medición local del análisis de audio del DJ-IA.</string>
+
+    <string name="replaygain_db_minus_9">−9 dB</string>
+    <string name="replaygain_db_minus_6">−6 dB</string>
+    <string name="replaygain_db_minus_3">−3 dB</string>
+    <string name="replaygain_db_0">0 dB</string>
+    <string name="replaygain_db_plus_3">+3 dB</string>
+    <string name="replaygain_db_plus_6">+6 dB</string>
+
+    <string-array name="pref_replaygain_mode_entries">
+        <item>@string/replaygain_mode_off</item>
+        <item>@string/replaygain_mode_track</item>
+        <item>@string/replaygain_mode_album</item>
+        <item>@string/replaygain_mode_smart</item>
+    </string-array>
+    <string-array name="pref_replaygain_mode_values" translatable="false">
+        <item>off</item>
+        <item>track</item>
+        <item>album</item>
+        <item>smart</item>
+    </string-array>
+    <string-array name="pref_replaygain_preamp_entries">
+        <item>@string/replaygain_db_minus_6</item>
+        <item>@string/replaygain_db_minus_3</item>
+        <item>@string/replaygain_db_0</item>
+        <item>@string/replaygain_db_plus_3</item>
+        <item>@string/replaygain_db_plus_6</item>
+    </string-array>
+    <string-array name="pref_replaygain_preamp_values" translatable="false">
+        <item>-6</item>
+        <item>-3</item>
+        <item>0</item>
+        <item>3</item>
+        <item>6</item>
+    </string-array>
+    <string-array name="pref_replaygain_untagged_entries">
+        <item>@string/replaygain_db_0</item>
+        <item>@string/replaygain_db_minus_3</item>
+        <item>@string/replaygain_db_minus_6</item>
+        <item>@string/replaygain_db_minus_9</item>
+    </string-array>
+    <string-array name="pref_replaygain_untagged_values" translatable="false">
+        <item>0</item>
+        <item>-3</item>
+        <item>-6</item>
+        <item>-9</item>
+    </string-array>
+</resources>

@@ -14,77 +14,83 @@
  */
 package code.name.monkey.retromusic.dialogs
 
-import android.app.AlarmManager
 import android.app.Dialog
-import android.app.PendingIntent
 import android.content.DialogInterface
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.os.CountDownTimer
-import android.os.SystemClock
 import android.provider.Settings
-import android.widget.CheckBox
+import android.text.format.DateFormat
 import android.widget.SeekBar
-import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.getSystemService
 import androidx.core.view.isVisible
 import androidx.fragment.app.DialogFragment
-import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.DialogSleepTimerBinding
 import code.name.monkey.retromusic.extensions.addAccentColor
 import code.name.monkey.retromusic.extensions.materialDialog
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
-import code.name.monkey.retromusic.service.MusicService
-import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_PENDING_QUIT
-import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_QUIT
+import code.name.monkey.retromusic.service.sleep.SleepTimerController
 import code.name.monkey.retromusic.util.MusicUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
+import com.google.android.material.chip.Chip
+import java.util.Date
 
+/**
+ * Temporizador de apagado.
+ *
+ * N7: atajos rápidos (10–90 min y "al terminar la canción"), hora estimada de apagado,
+ * fundido gradual opcional, prórroga de +10 min y cancelación confiable mientras corre.
+ */
 class SleepTimerDialog : DialogFragment() {
 
     private var seekArcProgress: Int = 0
-    private lateinit var timerUpdater: TimerUpdater
+    private var timerUpdater: CountDownTimer? = null
     private lateinit var dialog: AlertDialog
 
     private var _binding: DialogSleepTimerBinding? = null
     private val binding get() = _binding!!
 
-    private val shouldFinishLastSong: CheckBox get() = binding.shouldFinishLastSong
-    private val seekBar: SeekBar get() = binding.seekBar
-    private val timerDisplay: TextView get() = binding.timerDisplay
-
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        timerUpdater = TimerUpdater()
         _binding = DialogSleepTimerBinding.inflate(layoutInflater)
+        val ctx = requireContext()
 
-        val finishMusic = PreferenceUtil.isSleepTimerFinishMusic
-        shouldFinishLastSong.apply {
+        binding.shouldFinishLastSong.apply {
             addAccentColor()
-            isChecked = finishMusic
+            isChecked = PreferenceUtil.isSleepTimerFinishMusic
+            setOnCheckedChangeListener { _, checked ->
+                // Terminar la canción y fundido son excluyentes: el cierre llega al final natural.
+                binding.fadeOut.isEnabled = !checked
+                updateTimeDisplayTime()
+            }
         }
-        seekBar.apply {
+        binding.fadeOut.apply {
             addAccentColor()
-            seekArcProgress = PreferenceUtil.lastSleepTimerValue
-            updateTimeDisplayTime()
+            isChecked = SleepTimerController.isFadeEnabled(ctx)
+            isEnabled = !binding.shouldFinishLastSong.isChecked
+            text = getString(R.string.sleep_timer_fade_out_seconds, SleepTimerController.fadeSeconds(ctx))
+        }
+        binding.seekBar.apply {
+            addAccentColor()
+            seekArcProgress = PreferenceUtil.lastSleepTimerValue.coerceIn(1, max)
             progress = seekArcProgress
         }
+        updateTimeDisplayTime()
+        setupPresets()
 
         binding.seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, i: Int, b: Boolean) {
+            override fun onProgressChanged(seekBar: SeekBar, i: Int, fromUser: Boolean) {
                 if (i < 1) {
                     seekBar.progress = 1
                     return
                 }
                 seekArcProgress = i
+                if (fromUser) binding.presets.clearCheck()
                 updateTimeDisplayTime()
             }
 
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
+            override fun onStartTrackingTouch(seekBar: SeekBar) {}
 
             override fun onStopTrackingTouch(seekBar: SeekBar) {
                 PreferenceUtil.lastSleepTimerValue = seekArcProgress
@@ -92,107 +98,138 @@ class SleepTimerDialog : DialogFragment() {
         })
 
         materialDialog(R.string.action_sleep_timer).apply {
-            if (PreferenceUtil.nextSleepTimerElapsedRealTime > System.currentTimeMillis()) {
-                seekBar.isVisible = false
-                shouldFinishLastSong.isVisible = false
-                timerUpdater.start()
+            if (SleepTimerController.isActive(ctx)) {
+                showRunningState(true)
                 setPositiveButton(android.R.string.ok, null)
                 setNegativeButton(R.string.action_cancel) { _, _ ->
-                    timerUpdater.cancel()
-                    val previous = makeTimerPendingIntent(PendingIntent.FLAG_NO_CREATE)
-                    val am = requireContext().getSystemService<AlarmManager>()
-                    am?.cancel(previous)
-                    previous.cancel()
-                    Toast.makeText(
-                        requireContext(),
-                        requireContext().resources.getString(R.string.sleep_timer_canceled),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    val musicService = MusicPlayerRemote.musicService
-                    if (musicService != null && musicService.pendingQuit) {
-                        musicService.pendingQuit = false
-                        Toast.makeText(
-                            requireContext(),
-                            requireContext().resources.getString(R.string.sleep_timer_canceled),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                    SleepTimerController.cancel(ctx)
+                    MusicPlayerRemote.musicService?.pendingQuit = false
+                    Toast.makeText(ctx, R.string.sleep_timer_canceled, Toast.LENGTH_SHORT).show()
                 }
+                setNeutralButton(R.string.sleep_timer_extend, null)
             } else {
-                seekBar.isVisible = true
-                shouldFinishLastSong.isVisible = true
-                setPositiveButton(R.string.action_set) { _, _ ->
-                    PreferenceUtil.isSleepTimerFinishMusic = shouldFinishLastSong.isChecked
-                    val minutes = seekArcProgress
-                    val pi = makeTimerPendingIntent(PendingIntent.FLAG_CANCEL_CURRENT)
-                    val nextSleepTimerElapsedTime =
-                        SystemClock.elapsedRealtime() + minutes * 60 * 1000
-                    PreferenceUtil.nextSleepTimerElapsedRealTime = nextSleepTimerElapsedTime.toInt()
-                    val am = requireContext().getSystemService<AlarmManager>()
-
-                    @Suppress("KotlinConstantConditions")
-                    if (VersionUtils.hasS() && am?.canScheduleExactAlarms() != true) {
-                        Toast.makeText(
-                            requireContext(),
-                            requireContext().resources.getString(R.string.sleep_timer_no_permission),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-                        startActivity(intent)
-                    } else {
-                        am?.setExact(
-                           AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                           nextSleepTimerElapsedTime,
-                           pi
-                       )
-                        Toast.makeText(
-                            requireContext(),
-                            requireContext().resources.getString(R.string.sleep_timer_set, minutes),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                }
+                showRunningState(false)
+                setPositiveButton(R.string.action_set) { _, _ -> schedule(seekArcProgress) }
             }
             setView(binding.root)
             dialog = create()
-
+        }
+        dialog.setOnShowListener {
+            // Neutral sin cerrar el diálogo: se puede prorrogar varias veces seguidas.
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
+                SleepTimerController.extend(ctx, EXTEND_MINUTES)
+                Toast.makeText(
+                    ctx, getString(R.string.sleep_timer_extended, EXTEND_MINUTES), Toast.LENGTH_SHORT
+                ).show()
+                startCountdown()
+            }
         }
         return dialog
     }
 
+    private fun setupPresets() {
+        val group = binding.presets
+        SleepTimerController.PRESETS_MINUTES.forEach { minutes ->
+            val chip = Chip(requireContext()).apply {
+                text = getString(R.string.sleep_timer_preset_minutes, minutes)
+                isCheckable = true
+                isChecked = minutes == seekArcProgress
+                setOnClickListener {
+                    seekArcProgress = minutes
+                    binding.seekBar.progress = minutes
+                    PreferenceUtil.lastSleepTimerValue = minutes
+                    updateTimeDisplayTime()
+                }
+            }
+            group.addView(chip)
+        }
+        // Atajo: apagar exactamente cuando termine la canción actual (sin alarma).
+        val service = MusicPlayerRemote.musicService
+        if (service != null && MusicPlayerRemote.isPlaying) {
+            group.addView(Chip(requireContext()).apply {
+                text = getString(R.string.sleep_timer_preset_end_of_song)
+                isCheckable = false
+                setOnClickListener {
+                    service.pendingQuit = true
+                    Toast.makeText(
+                        requireContext(), R.string.sleep_timer_end_of_song_set, Toast.LENGTH_SHORT
+                    ).show()
+                    dismiss()
+                }
+            })
+        }
+    }
+
+    private fun schedule(minutes: Int) {
+        val ctx = requireContext()
+        val finish = binding.shouldFinishLastSong.isChecked
+        val fade = binding.fadeOut.isChecked && !finish
+        PreferenceUtil.isSleepTimerFinishMusic = finish
+        PreferenceUtil.lastSleepTimerValue = minutes
+        SleepTimerController.setFadeEnabled(ctx, binding.fadeOut.isChecked)
+        when (SleepTimerController.schedule(ctx, minutes, finish, fade)) {
+            SleepTimerController.ScheduleResult.SCHEDULED -> Toast.makeText(
+                ctx, ctx.resources.getString(R.string.sleep_timer_set, minutes), Toast.LENGTH_SHORT
+            ).show()
+
+            SleepTimerController.ScheduleResult.NEEDS_PERMISSION -> {
+                Toast.makeText(ctx, R.string.sleep_timer_no_permission, Toast.LENGTH_SHORT).show()
+                runCatching { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)) }
+            }
+        }
+    }
+
+    private fun showRunningState(running: Boolean) {
+        binding.seekBar.isVisible = !running
+        binding.presetsScroll.isVisible = !running
+        binding.shouldFinishLastSong.isVisible = !running
+        binding.fadeOut.isVisible = !running
+        if (running) startCountdown()
+    }
+
+    private fun startCountdown() {
+        timerUpdater?.cancel()
+        val ctx = requireContext()
+        val remaining = SleepTimerController.remainingMs(ctx)
+        updateRunningHint(remaining)
+        timerUpdater = object : CountDownTimer(remaining, 1000) {
+            override fun onTick(millisUntilFinished: Long) {
+                _binding ?: return
+                binding.timerDisplay.text = MusicUtil.getReadableDurationString(millisUntilFinished)
+            }
+
+            override fun onFinish() {
+                _binding ?: return
+                binding.timerDisplay.text = MusicUtil.getReadableDurationString(0)
+            }
+        }.start()
+    }
+
+    private fun updateRunningHint(remainingMs: Long) {
+        val at = DateFormat.getTimeFormat(requireContext())
+            .format(Date(System.currentTimeMillis() + remainingMs))
+        binding.timerHint.text = getString(R.string.sleep_timer_stops_at, at)
+    }
+
     private fun updateTimeDisplayTime() {
-        timerDisplay.text = "$seekArcProgress min"
-    }
-
-    private fun makeTimerPendingIntent(flag: Int): PendingIntent {
-        return PendingIntent.getService(
-            requireActivity(), 0, makeTimerIntent(), flag or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun makeTimerIntent(): Intent {
-        val intent = Intent(requireActivity(), MusicService::class.java)
-        return if (shouldFinishLastSong.isChecked) {
-            intent.setAction(ACTION_PENDING_QUIT)
-        } else intent.setAction(ACTION_QUIT)
+        _binding ?: return
+        binding.timerDisplay.text = getString(R.string.sleep_timer_preset_minutes, seekArcProgress)
+        val at = DateFormat.getTimeFormat(requireContext())
+            .format(Date(System.currentTimeMillis() + seekArcProgress * 60_000L))
+        binding.timerHint.text = if (binding.shouldFinishLastSong.isChecked) {
+            getString(R.string.sleep_timer_stops_after_song_at, at)
+        } else {
+            getString(R.string.sleep_timer_stops_at, at)
+        }
     }
 
     override fun onDismiss(dialog: DialogInterface) {
         super.onDismiss(dialog)
-        timerUpdater.cancel()
+        timerUpdater?.cancel()
         _binding = null
     }
 
-    private inner class TimerUpdater :
-        CountDownTimer(
-            PreferenceUtil.nextSleepTimerElapsedRealTime - SystemClock.elapsedRealtime(),
-            1000
-        ) {
-
-        override fun onTick(millisUntilFinished: Long) {
-            timerDisplay.text = MusicUtil.getReadableDurationString(millisUntilFinished)
-        }
-
-        override fun onFinish() {}
+    companion object {
+        private const val EXTEND_MINUTES = 10
     }
 }

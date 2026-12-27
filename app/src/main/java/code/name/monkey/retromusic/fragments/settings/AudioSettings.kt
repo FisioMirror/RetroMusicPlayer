@@ -25,6 +25,7 @@ import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.BLUETOOTH_PLAYBACK
 import code.name.monkey.retromusic.EQUALIZER
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.service.loudness.LoudnessPlayback
 import code.name.monkey.retromusic.activities.base.AbsBaseActivity.Companion.BLUETOOTH_PERMISSION_REQUEST
 import code.name.monkey.retromusic.util.NavigationUtil
 
@@ -62,6 +63,20 @@ class AudioSettings : AbsSettingsFragment() {
                     }
                 }
                 return@setOnPreferenceChangeListener true
+            }
+        }
+        // N6: al cambiar la normalización, los reproductores recalculan la ganancia en caliente.
+        listOf(
+            LoudnessPlayback.PREF_MODE,
+            LoudnessPlayback.PREF_PREAMP,
+            LoudnessPlayback.PREF_UNTAGGED_PREAMP,
+            LoudnessPlayback.PREF_PREVENT_CLIPPING,
+            LoudnessPlayback.PREF_USE_MEASURED,
+        ).forEach { key ->
+            findPreference<Preference>(key)?.setOnPreferenceChangeListener { _, _ ->
+                // El listener corre antes de persistir el valor: recalcular en el próximo frame.
+                view?.post { LoudnessPlayback.notifySettingsChanged() }
+                true
             }
         }
     }

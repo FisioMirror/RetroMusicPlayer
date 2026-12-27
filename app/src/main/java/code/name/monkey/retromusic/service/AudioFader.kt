@@ -17,6 +17,8 @@ class AudioFader {
             fadeOutMp: MediaPlayer,
             endAction: (animator: Animator) -> Unit, /* Code to run when Animator Ends*/
             fadeDurationMs: Long? = null, // si es null, usa PreferenceUtil.crossFadeDuration (comportamiento por defecto)
+            fadeInGain: Float = 1f, // N6: volumen final de la pista entrante (normalización/ambiente)
+            fadeOutGain: Float = 1f, // N6: volumen inicial de la pista saliente
         ): Animator? {
             // Get Global animator scale
             val animScale = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
@@ -30,11 +32,11 @@ class AudioFader {
             return ValueAnimator.ofFloat(0f, 1f).apply {
                 this.duration = duration.toLong()
                 addUpdateListener { animation: ValueAnimator ->
-                    fadeInMp.setVolume(
-                        animation.animatedValue as Float, animation.animatedValue as Float
-                    )
-                    fadeOutMp.setVolume(1 - animation.animatedValue as Float,
-                        1 - animation.animatedValue as Float)
+                    val t = animation.animatedValue as Float
+                    val inVol = t * fadeInGain
+                    val outVol = (1 - t) * fadeOutGain
+                    fadeInMp.setVolume(inVol, inVol)
+                    fadeOutMp.setVolume(outVol, outVol)
                 }
                 doOnEnd {
                     endAction(it)

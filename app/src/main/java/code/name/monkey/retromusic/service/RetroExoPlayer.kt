@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.loudness.LoudnessPlayback
 import code.name.monkey.retromusic.service.playback.Playback.PlaybackCallbacks
 import code.name.monkey.retromusic.service.vault.playbackUri
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackPitch
@@ -41,8 +42,31 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
     override var isInitialized = false
         private set
 
+    /** N6 — normalización de la pista actual y último volumen pedido por fader/ducking. */
+    @Volatile
+    private var loudnessGain = 1f
+    private var requestedVolume = 1f
+    private var currentSong: Song? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private val loudnessListener: () -> Unit = { currentSong?.let(::resolveLoudnessAsync) }
+
     init {
         player.setWakeMode(C.WAKE_MODE_LOCAL)
+        LoudnessPlayback.addListener(loudnessListener)
+    }
+
+    /** Lee los tags fuera del hilo principal y reajusta el volumen sin cortar el audio. */
+    private fun resolveLoudnessAsync(song: Song) {
+        Thread {
+            val factor = LoudnessPlayback.resolve(appContext, song).factor
+            mainHandler.post {
+                if (currentSong?.id == song.id) {
+                    loudnessGain = factor
+                    runCatching { player.volume = requestedVolume * loudnessGain }
+                }
+            }
+        }.apply { name = "loudness-resolve"; isDaemon = true }.start()
     }
 
     @OptIn(UnstableApi::class)
@@ -65,6 +89,8 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
         completion: (success: Boolean) -> Unit,
     ) {
         isInitialized = false
+        currentSong = song
+        resolveLoudnessAsync(song)
         // VaultDataSource descifra blobs del baúl a caché privada seekable; el resto conserva
         // las rutas habituales (content:// de MediaStore, file:// local, etc.).
         val mediaItem = MediaItem.fromUri(song.playbackUri())
@@ -127,6 +153,7 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
      */
     override fun release() {
         stop()
+        LoudnessPlayback.removeListener(loudnessListener)
         player.release()
     }
 
@@ -196,7 +223,8 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
 
     override fun setVolume(vol: Float): Boolean {
         return try {
-            player.volume = vol
+            requestedVolume = vol
+            player.volume = vol * loudnessGain
             true
         } catch (e: Exception) {
             false

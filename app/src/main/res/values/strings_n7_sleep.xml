@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- N7: temporizador de apagado mejorado -->
+    <string name="sleep_timer_fade_out">Bajar el volumen gradualmente</string>
+    <string name="sleep_timer_fade_out_seconds">Bajar el volumen gradualmente (últimos %d s)</string>
+    <string name="sleep_timer_extend">+10 min</string>
+    <string name="sleep_timer_extended">Temporizador prorrogado %d minutos.</string>
+    <string name="sleep_timer_preset_minutes">%d min</string>
+    <string name="sleep_timer_preset_end_of_song">Al terminar la canción</string>
+    <string name="sleep_timer_stops_at">Se apaga a las %s</string>
+    <string name="sleep_timer_stops_after_song_at">Se apaga al terminar la canción que suene a las %s</string>
+    <string name="sleep_timer_end_of_song_set">La música se detendrá al terminar esta canción.</string>
+</resources>
