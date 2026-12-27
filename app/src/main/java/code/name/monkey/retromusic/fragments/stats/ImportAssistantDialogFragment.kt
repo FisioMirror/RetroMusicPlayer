@@ -22,6 +22,7 @@ import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatDialogFragment
+import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.FragmentImportAssistantBinding
 import code.name.monkey.retromusic.extensions.colorButtons
@@ -29,7 +30,6 @@ import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.service.staging.ImportAssistant
 import code.name.monkey.retromusic.service.staging.StagingAssetDraft
 import code.name.monkey.retromusic.service.staging.StagingDraftState
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
