@@ -13,7 +13,9 @@ import org.junit.Test
 
 class YouTubeInputParserTest {
 
-    private const val ID = "dQw4w9WgXcQ"
+    companion object {
+        private const val ID = "dQw4w9WgXcQ"
+    }
 
     @Test
     fun parseUrlYoutubeWatchConHttpsExtraeVideoId() {
