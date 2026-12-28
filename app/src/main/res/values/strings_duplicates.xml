@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="duplicate_choose_reference">Elegir canción de referencia</string>
+    <string name="duplicate_best_bitrate">Mejor bitrate: %1$d kbps</string>
+    <string name="duplicate_bitrate_value">%1$d kbps</string>
+    <string name="duplicate_bitrate_unknown">Bitrate desconocido</string>
+    <string name="duplicate_reference_updated">Referencia del grupo actualizada</string>
+    <string name="duplicate_reference_error">No se pudo actualizar la referencia</string>
+</resources>

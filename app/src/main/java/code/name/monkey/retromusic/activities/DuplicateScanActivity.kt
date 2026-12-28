@@ -29,6 +29,7 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityDuplicateScanBinding
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.repository.DuplicateGroup
+import code.name.monkey.retromusic.repository.DuplicateQualityPolicy
 import code.name.monkey.retromusic.repository.DuplicateScanRepository
 import code.name.monkey.retromusic.service.djia.AudioCluster
 import code.name.monkey.retromusic.service.djia.AudioCluster.Cluster
@@ -39,7 +40,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.koin.android.ext.android.inject
 
 /**
@@ -54,7 +57,7 @@ class DuplicateScanActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityDuplicateScanBinding
     private val duplicateScanRepository by inject<DuplicateScanRepository>()
-    private val adapter = DuplicateGroupAdapter()
+    private val adapter = DuplicateGroupAdapter { group -> showReferencePicker(group) }
     /** Adaptador de la sección de agrupamiento por sonido (C2). */
     private val clusterAdapter = DuplicateClusterAdapter()
 
@@ -162,6 +165,36 @@ class DuplicateScanActivity : AppCompatActivity() {
         }
     }
 
+    private fun showReferencePicker(group: DuplicateGroup) {
+        val songs = group.allSongs
+        val labels = songs.map { info ->
+            val bitrate = info.bitrateKbps
+            val quality = if (bitrate > 0) {
+                getString(R.string.duplicate_bitrate_value, bitrate)
+            } else {
+                getString(R.string.duplicate_bitrate_unknown)
+            }
+            "${info.song.title} - ${info.song.artistName} · $quality"
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.duplicate_choose_reference)
+            .setItems(labels.toTypedArray()) { _, which ->
+                val songId = songs[which].song.id
+                scope.launch {
+                    val updated = withContext(Dispatchers.IO) {
+                        duplicateScanRepository.selectRepresentative(group.id, songId)
+                    }
+                    if (updated == null) {
+                        binding.tvStatus.text = getString(R.string.duplicate_reference_error)
+                    } else {
+                        adapter.replace(updated)
+                        binding.tvStatus.text = getString(R.string.duplicate_reference_updated)
+                    }
+                }
+            }
+            .show()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         scope.cancel()
@@ -174,8 +207,9 @@ class DuplicateScanActivity : AppCompatActivity() {
 }
 
 /** Adaptador de grupos de duplicados: una fila por grupo con el representante y los miembros. */
-private class DuplicateGroupAdapter :
-    RecyclerView.Adapter<DuplicateGroupAdapter.ViewHolder>() {
+private class DuplicateGroupAdapter(
+    private val onChooseReference: (DuplicateGroup) -> Unit
+) : RecyclerView.Adapter<DuplicateGroupAdapter.ViewHolder>() {
 
     private val items = mutableListOf<DuplicateGroup>()
 
@@ -183,6 +217,14 @@ private class DuplicateGroupAdapter :
         items.clear()
         items.addAll(newItems)
         notifyDataSetChanged()
+    }
+
+    fun replace(group: DuplicateGroup) {
+        val index = items.indexOfFirst { it.id == group.id }
+        if (index >= 0) {
+            items[index] = group
+            notifyItemChanged(index)
+        }
     }
 
     override fun getItemCount(): Int = items.size
@@ -198,7 +240,14 @@ private class DuplicateGroupAdapter :
         val representative = group.representative
         val members = group.members
         holder.text1.text = "${representative.song.title} - ${representative.song.artistName}"
-        holder.text2.text = "${group.size} canciones · ${(group.score * 100).toInt()}% similitud · ${members.size} copia${if (members.size != 1) "s" else ""}"
+        val bestBitrate = DuplicateQualityPolicy.bestBitrateIndex(
+            group.allSongs.map { it.bitrateKbps }
+        )?.let { group.allSongs[it].bitrateKbps }
+        val quality = bestBitrate?.let {
+            holder.itemView.context.getString(R.string.duplicate_best_bitrate, it)
+        } ?: holder.itemView.context.getString(R.string.duplicate_bitrate_unknown)
+        holder.text2.text = "${group.size} canciones · ${(group.score * 100).toInt()}% similitud · ${members.size} copia${if (members.size != 1) "s" else ""} · $quality"
+        holder.itemView.setOnClickListener { onChooseReference(group) }
     }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
