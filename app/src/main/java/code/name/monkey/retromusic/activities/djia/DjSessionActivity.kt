@@ -74,6 +74,7 @@ import code.name.monkey.retromusic.service.djia.DayPartMixPlanner
 import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.djia.DjNoteGenerator
 import code.name.monkey.retromusic.service.djia.RescueSessionPlanner
+import code.name.monkey.retromusic.service.djia.DjFreeTextParser
 import code.name.monkey.retromusic.service.djia.DjVoiceCommands
 import code.name.monkey.retromusic.service.djia.DjVoiceElevenLabs
 import code.name.monkey.retromusic.service.djia.LanguageHeuristic
@@ -1265,6 +1266,17 @@ class DjSessionActivity : AppCompatActivity() {
 
         val feedback = executeDjVoiceCommand(parsed)
         if (feedback == null) {
+            // N10: si no es un comando de voz, intentar parseo de texto libre (duración, mood, etc.)
+            val freeTextResult = DjFreeTextParser.parse(command)
+            if (freeTextResult != null) {
+                currentRules = freeTextResult.rules
+                rebuild()
+                binding.etDjCommand.setText("")
+                val summary = getString(R.string.dj_session_freetext_applied, freeTextResult.summary)
+                binding.tvAnalysisStatus.text = summary
+                speakDjNote("Sesión ajustada: $summary")
+                return
+            }
             binding.tvAnalysisStatus.text = getString(R.string.dj_session_voice_unknown)
             return
         }
