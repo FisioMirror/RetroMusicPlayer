@@ -20,8 +20,6 @@ import code.name.monkey.retromusic.service.djia.DjIaEngine.Mood
  *  - Respeta `avoidSameArtist` / `avoidSameAlbum` entre canciones consecutivas.
  *  - Corta por `maxMinutes` sin exceder.
  *
- * Cableado pendiente: usar [generate] en `DjSessionActivity` cuando el usuario pida un
- * Smart Mix ("gym", "enfoque", "fiesta", etc.); validar en dispositivo.
  */
 object SmartMixGenerator {
 

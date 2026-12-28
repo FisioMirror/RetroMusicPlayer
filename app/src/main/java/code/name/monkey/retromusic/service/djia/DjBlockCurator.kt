@@ -14,8 +14,6 @@ import code.name.monkey.retromusic.service.djia.DjIaEngine.MixAudioFeatures
  * de mezcla (duración exacta, anti-fatiga, filtros). Es 100% puro: sin Android, sin red,
  * sin `Random`, mismo input → mismo output.
  *
- * Cableado pendiente: usar [curate] en `DjSessionActivity` cuando el usuario pida un bloque
- * temporal ("45 min para correr", "enfoque de la mañana"); validar en dispositivo.
  */
 object DjBlockCurator {
 

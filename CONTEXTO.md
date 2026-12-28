@@ -60,7 +60,7 @@ Cerrar RetroMusicPlayer + TagFlow al 100%: integrar DJ IA, baúl, inventario com
 | A8 | Restaurar original al archivo SAF | ✅ Hecho | Validación pendiente en dispositivo tras CI verde |
 | I3 | Tests JVM (Robolectric 4.16.1) | ✅ Hecho | CI verde 547 tests |
 | J7 | Baúl: almacenamiento, importación, acceso oculto | 🚧 | A8 implementado; pendiente paridad visual completa |
-| DJ-A1 | Crossfade adaptativo (SilenceDetector) | 🚧 | `DjAdaptiveCrossfade.kt` implementado, cableado parcial en `CrossFadePlayer` |
+| DJ-A1 | Crossfade adaptativo (SilenceDetector) | 🚧 | `CrossFadePlayer` ya aplica `DjAdaptiveCrossfade.plan()` con opt-in; faltan validación en dispositivo y cableado de `AmbientSceneController` |
 | DJ-A4 | Silencios/intro-outro | ✅ | Verificado CI run 51260313365 (251 tests) |
 | DJ-B1 | Sesiones por bloques | ✅ | Verificado CI run 51241222394 (166 tests) |
 | DJ-B2 | Smart Mixes (idioma + similitud offline) | ✅ | Verificado CI run 51232131847 (107 tests) |

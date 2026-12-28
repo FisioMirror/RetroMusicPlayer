@@ -362,11 +362,12 @@ private val viewModules = module {
         )
     }
 
-    viewModel { (artistId: Long?, artistName: String?) ->
+    viewModel { (artistId: Long?, artistName: String?, albumArtist: Boolean) ->
         ArtistDetailsViewModel(
             get(),
             artistId,
-            artistName
+            artistName,
+            albumArtist
         )
     }
 

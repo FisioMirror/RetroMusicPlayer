@@ -38,7 +38,7 @@ No se modificó el POC de YouTube ni se agregaron descargas de audio. No se agre
 
 ## Controles de privacidad y revisión de coincidencias
 
-- `network_metadata_enabled` (default `true`) permite desactivar solicitudes nuevas de metadatos, portadas, identificación, previews y letras remotas desde ajustes avanzados. Es un control de metadatos online, no un corte global de todos los clientes HTTP.
+- `network_metadata_enabled` (default `true`) permite desactivar solicitudes nuevas de metadatos, portadas, identificación, previews y letras remotas desde ajustes avanzados. Además de los guards locales, `NetworkPolicy` aplica el corte a los clientes HTTP de la app fuera del POC de YouTube, incluidos `OkHttp`/Retrofit, scrobbling, IA, modelos, letras y Glide; `LrcUtils` cubre `HttpURLConnection`. Los SDKs de terceros y el POC siguen fuera de esa cobertura y requieren auditoría aparte.
 - `RecommendationsActivity` excluye contenido del baúl de candidatos y seeds online y bloquea acciones de editor/red para esas canciones; `AudioIdentifyActivity` aplica guards canónicos antes de identificar o abrir previews/editors.
 - `PreviewPlayer` bloquea URLs HTTP(S) cuando `network_metadata_enabled` está desactivado, incluso si el preview fue cargado antes del cambio; las URLs locales no se ven afectadas.
 - `LyricsFragment` y `LyricsOrchestrator` respetan `network_metadata_enabled` para LRCLIB/NetEase y detectan rutas canónicas del baúl antes de enviar metadatos.

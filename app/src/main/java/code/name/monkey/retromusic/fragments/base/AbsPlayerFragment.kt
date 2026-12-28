@@ -40,6 +40,7 @@ import androidx.viewpager.widget.ViewPager
 import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.EXTRA_ALBUM_ID
 import code.name.monkey.retromusic.EXTRA_ARTIST_ID
+import code.name.monkey.retromusic.EXTRA_ARTIST_NAME
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
@@ -438,6 +439,16 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
 fun goToArtist(activity: Activity) {
     if (activity !is MainActivity) return
     val song = MusicPlayerRemote.currentSong
+    navigateToArtist(activity, R.id.artistDetailsFragment, bundleOf(EXTRA_ARTIST_ID to song.artistId))
+}
+
+fun goToArtist(activity: Activity, artistName: String) {
+    if (artistName.isBlank()) return
+    navigateToArtist(activity, R.id.trackArtistDetailsFragment, bundleOf(EXTRA_ARTIST_NAME to artistName))
+}
+
+private fun navigateToArtist(activity: Activity, destinationId: Int, arguments: Bundle) {
+    if (activity !is MainActivity) return
     activity.apply {
 
         // Remove exit transition of current fragment so
@@ -450,10 +461,7 @@ fun goToArtist(activity: Activity) {
             collapsePanel()
         }
 
-        findNavController(R.id.fragment_container).navigate(
-            R.id.artistDetailsFragment,
-            bundleOf(EXTRA_ARTIST_ID to song.artistId)
-        )
+        findNavController(R.id.fragment_container).navigate(destinationId, arguments)
     }
 }
 

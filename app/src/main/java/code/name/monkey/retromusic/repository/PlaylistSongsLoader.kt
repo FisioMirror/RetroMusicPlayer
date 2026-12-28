@@ -47,7 +47,7 @@ object PlaylistSongsLoader {
         if (cursor != null && cursor.moveToFirst()) {
             do {
                 songs.add(
-                    getPlaylistSongFromCursorImpl(
+                    getPlaylistSongFromCursor(
                         cursor,
                         playlistId
                     )
@@ -58,8 +58,11 @@ object PlaylistSongsLoader {
         return songs
     }
 
-    // TODO duplicated in [PlaylistRepository.kt]
-    private fun getPlaylistSongFromCursorImpl(cursor: Cursor, playlistId: Long): PlaylistSong {
+    internal fun getPlaylistSongFromCursor(
+        cursor: Cursor,
+        playlistId: Long,
+        composerFallback: String? = null
+    ): PlaylistSong {
         val id = cursor.getLong(Members.AUDIO_ID)
         val title = cursor.getString(AudioColumns.TITLE)
         val trackNumber = cursor.getInt(AudioColumns.TRACK)
@@ -72,7 +75,7 @@ object PlaylistSongsLoader {
         val artistId = cursor.getLong(AudioColumns.ARTIST_ID)
         val artistName = cursor.getString(AudioColumns.ARTIST)
         val idInPlaylist = cursor.getLong(Members._ID)
-        val composer = cursor.getStringOrNull(AudioColumns.COMPOSER)
+        val composer = cursor.getStringOrNull(AudioColumns.COMPOSER) ?: composerFallback
         val albumArtist = cursor.getStringOrNull("album_artist")
         return PlaylistSong(
             id,
