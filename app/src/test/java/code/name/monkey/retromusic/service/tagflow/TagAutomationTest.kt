@@ -52,7 +52,10 @@ class TagAutomationTest {
 
     @Test
     fun proposalNoGeneraCambiosVacios() {
-        val current = mapOf(FieldKey.TITLE to "Mismo")
+        val current = mapOf(
+            FieldKey.TITLE to "Mismo",
+            FieldKey.ARTIST to "Artista"
+        )
         val proposal = TagAutomationPlanner.proposal(
             songId = 2L,
             path = "/music/dos.mp3",

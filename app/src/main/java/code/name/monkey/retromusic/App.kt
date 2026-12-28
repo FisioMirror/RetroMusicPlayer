@@ -30,6 +30,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
 
 class App : Application() {
 
@@ -47,6 +48,10 @@ class App : Application() {
         // Se borra antes de que cualquier reproductor/servicio cree copias nuevas.
         appScope.launch { VaultCryptoStore.clearPlaybackCache(this@App) }
 
+        // En Robolectric se recrea la Application por test pero Koin vive en el classloader
+        // del sandbox: sin reiniciarlo el 2.º test falla con KoinAppAlreadyStartedException.
+        // En producción no hay Koin previo al arrancar (una sola Application por proceso).
+        runCatching { stopKoin() }
         startKoin {
             androidContext(this@App)
             modules(appModules)

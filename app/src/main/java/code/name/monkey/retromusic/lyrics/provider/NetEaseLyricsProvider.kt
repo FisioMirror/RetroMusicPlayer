@@ -18,13 +18,20 @@ import kotlinx.coroutines.withContext
  * son posibles; se degrada a [LyricsSource.NONE] sin lanzar.
  */
 class NetEaseLyricsProvider(
-    private val service: NetEaseLyricsService = NetEaseLyricsService(),
+    private val service: NetEaseLyricsService,
     /**
      * B5 — Búsqueda que funciona fuera de China (`search/get` con duración). Solo se activa
      * con el cliente real; los servicios falsos de los tests siguen el camino histórico.
      */
-    private val ext: NetEaseExtService? = if (service === NetEaseLyricsService()) NetEaseExtService() else null
+    private val ext: NetEaseExtService? = null
 ) : LyricsProvider {
+
+    /**
+     * Cliente real de producción (servicio NetEase + búsqueda por duración).
+     * No se usa como default de parámetro para no instanciar OkHttp al inyectar
+     * un servicio falso en tests JVM puros.
+     */
+    constructor() : this(NetEaseLyricsService(), NetEaseExtService())
 
     override suspend fun fetch(
         song: Song,

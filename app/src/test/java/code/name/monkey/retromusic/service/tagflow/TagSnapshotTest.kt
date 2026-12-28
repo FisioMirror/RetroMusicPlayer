@@ -24,8 +24,8 @@ class TagSnapshotTest {
     }
 
     @After
-    fun tearDown() = runBlocking {
-        store.clear()
+    fun tearDown() {
+        runBlocking { store.clear() }
     }
 
     @Test
