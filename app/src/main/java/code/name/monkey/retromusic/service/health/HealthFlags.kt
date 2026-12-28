@@ -108,8 +108,8 @@ data class HealthFlagsCollection(
     /** health score 0..100 (100 = sin issues). */
     val healthScore: Int get() {
         if (totalSongs == 0) return 100
-        val weightedIssues = flags.values.sumOf { flag ->
-            when (flag.maxSeverity) {
+        val weightedIssues = flags.values.fold(0) { acc, flag ->
+            acc + when (flag.maxSeverity) {
                 HealthFlags.Severity.CRITICAL -> 3
                 HealthFlags.Severity.WARNING -> 2
                 HealthFlags.Severity.INFO -> 1
