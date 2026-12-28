@@ -82,7 +82,6 @@ import code.name.monkey.retromusic.service.djia.TrackSimilarity
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.AudioTagService
 import code.name.monkey.retromusic.service.identify.YamnetLabelMap
-import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.VaultSong
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.ElevenLabsKeyProvider
@@ -411,7 +410,7 @@ class DjSessionActivity : AppCompatActivity() {
                     includeVault = false
                 )
                 MixInputs(
-                    candidates = librarySongs.filterNot { it.isVaultContent() },
+                    candidates = librarySongs.filterNot { it.isVaultContent(applicationContext) },
                     features = audioFeatures,
                     fatigue = ArtistFatigueDecay.penalties(recentEvents, now),
                     songPlayCounts = historyEvents.groupingBy { it.songId }.eachCount(),
@@ -621,7 +620,7 @@ class DjSessionActivity : AppCompatActivity() {
             showToast(getString(R.string.dj_a4_no_song))
             return
         }
-        if (song.isVaultContent() || VaultCryptoStore.isVaultFile(applicationContext, File(song.data))) {
+        if (song.isVaultContent(applicationContext)) {
             showToast(getString(R.string.dj_a4_vault_skip))
             return
         }
@@ -898,7 +897,7 @@ class DjSessionActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.dj_session_similar_none_playing, Toast.LENGTH_SHORT).show()
             return
         }
-        if (current.isVaultContent()) {
+        if (current.isVaultContent(applicationContext)) {
             Toast.makeText(this, R.string.dj_session_vault_blocked, Toast.LENGTH_LONG).show()
             return
         }
@@ -908,7 +907,7 @@ class DjSessionActivity : AppCompatActivity() {
                 if (audioFeatures.isEmpty()) {
                     audioFeatures = audioFeaturesDao.getAll().associate { it.toMixAudioFeatures() }
                 }
-                librarySongs.filterNot { it.isVaultContent() } to audioFeatures
+                librarySongs.filterNot { it.isVaultContent(applicationContext) } to audioFeatures
             }
             fun profileOf(song: Song): TrackSimilarity.Profile {
                 val f = features[song.id]
@@ -943,7 +942,7 @@ class DjSessionActivity : AppCompatActivity() {
 
     private fun selectSongForEnrichment() {
         val songs = adapter.itemsSnapshot()
-            .filterNot { it.isVaultContent() }
+            .filterNot { it.isVaultContent(applicationContext) }
             .filter(::needsMetadata)
         if (songs.isEmpty()) {
             pendingTagEditorSong = null
@@ -1021,7 +1020,7 @@ class DjSessionActivity : AppCompatActivity() {
         if (authorization == DjAuthorization.DENIED) {
             showTagEditorFallback(
                 song,
-                if (song.isVaultContent()) {
+                if (song.isVaultContent(applicationContext)) {
                     getString(R.string.dj_session_vault_blocked)
                 } else {
                     getString(R.string.dj_session_enrich_fingerprint_key)
@@ -1349,7 +1348,7 @@ class DjSessionActivity : AppCompatActivity() {
                 if (song == Song.emptySong) {
                     val none = getString(R.string.dj_session_voice_nothing_playing)
                     none to none
-                } else if (authorization == DjAuthorization.DENIED && song.isVaultContent()) {
+                } else if (authorization == DjAuthorization.DENIED && song.isVaultContent(applicationContext)) {
                     val title = getString(R.string.vault_notification_title)
                     title to "Suena contenido del baúl privado."
                 } else {
@@ -1401,7 +1400,7 @@ class DjSessionActivity : AppCompatActivity() {
             val matches = (if (direct.isNotEmpty()) direct else librarySongs.filter {
                 it.title.contains(query, ignoreCase = true) ||
                     it.artistName.contains(query, ignoreCase = true)
-            }).filterNot { it.isVaultContent() && !vaultUnlocked }
+            }).filterNot { it.isVaultContent(applicationContext) && !vaultUnlocked }
             if (matches.isEmpty()) {
                 binding.tvAnalysisStatus.text =
                     getString(R.string.dj_session_voice_not_found, query)
@@ -1562,10 +1561,7 @@ class DjSessionActivity : AppCompatActivity() {
             var unreadable = 0
             val songs = withContext(Dispatchers.IO) {
                 if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
-                librarySongs.filterNot {
-                    it.isVaultContent() ||
-                        VaultCryptoStore.isVaultFile(applicationContext, File(it.data))
-                }
+                librarySongs.filterNot { it.isVaultContent(applicationContext) }
             }
 
             try {
@@ -1665,8 +1661,7 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun isVaultSong(song: Song): Boolean {
-        val isVault = song.isVaultContent() ||
-            VaultCryptoStore.isVaultPath(applicationContext, song.data)
+        val isVault = song.isVaultContent(applicationContext)
         if (isVault) {
             binding.tvAnalysisStatus.text = getString(R.string.dj_session_vault_blocked)
         }
@@ -1682,10 +1677,7 @@ class DjSessionActivity : AppCompatActivity() {
             try {
                 val songs = withContext(Dispatchers.IO) {
                     if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
-                    librarySongs.filterNot {
-                        it.isVaultContent() ||
-                            VaultCryptoStore.isVaultFile(applicationContext, File(it.data))
-                    }
+                    librarySongs.filterNot { it.isVaultContent(applicationContext) }
                 }
                 val result = withContext(Dispatchers.IO) {
                     val pending = mutableListOf<DjAudioFeaturesEntity>()
@@ -1724,7 +1716,7 @@ class DjSessionActivity : AppCompatActivity() {
                             var source = if (hasAudioTags) "tags" else "heuristic"
                             val needsDsp = (bpm <= 0 || loudness == -999f) &&
                                 song.data.isNotBlank() &&
-                                !VaultCryptoStore.isVaultFile(applicationContext, File(song.data))
+                                !song.isVaultContent(applicationContext)
                             if (needsDsp) {
                                 currentCoroutineContext().ensureActive()
                                 val decoded = AudioPcmDecoder.decodeToPcm16(

@@ -54,7 +54,7 @@ class SongDetailDialog : DialogFragment() {
             samplingRate.text = makeTextWithTitle(context, R.string.label_sampling_rate, "-")
         }
 
-        if (song?.isVaultContent() == true) {
+        if (song?.isVaultContent(context) == true) {
             binding.fileName.text = makeTextWithTitle(
                 context,
                 R.string.label_file_name,

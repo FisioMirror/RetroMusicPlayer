@@ -102,7 +102,7 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
     private suspend fun ensureLibrary() {
         if (libraryLoaded) return
         val songs = withContext(Dispatchers.IO) { repository.allSongs() }
-        librarySongs = songs.filterNot { it.isVaultContent() }
+        librarySongs = songs.filterNot { it.isVaultContent(applicationContext) }
         candidates = withContext(Dispatchers.IO) {
             PlaylistDraftLibraryAdapter.fromSongs(librarySongs)
         }

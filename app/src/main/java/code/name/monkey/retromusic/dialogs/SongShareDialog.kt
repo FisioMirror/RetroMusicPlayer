@@ -33,7 +33,7 @@ import code.name.monkey.retromusic.util.MusicUtil
 class SongShareDialog : DialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val song: Song? = BundleCompat.getParcelable(requireArguments(), EXTRA_SONG, Song::class.java)
-        val listening: String = if (song?.isVaultContent() == true) {
+        val listening: String = if (song?.isVaultContent(requireContext()) == true) {
             getString(R.string.vault_notification_text)
         } else {
             String.format(
@@ -62,7 +62,7 @@ class SongShareDialog : DialogFragment() {
         song: Song?,
         currentlyListening: String
     ) {
-        if (song?.isVaultContent() == true) {
+        if (song?.isVaultContent(requireContext()) == true) {
             requireContext().showToast(R.string.vault_share_blocked)
             return
         }

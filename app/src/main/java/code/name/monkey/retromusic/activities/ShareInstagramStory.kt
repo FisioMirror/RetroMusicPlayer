@@ -74,7 +74,7 @@ class ShareInstagramStory : AbsThemeActivity() {
         setSupportActionBar(binding.toolbar)
 
         val song = intent.extras?.let { BundleCompat.getParcelable(it, EXTRA_SONG, Song::class.java) }
-        if (song?.isVaultContent() == true) {
+        if (song?.isVaultContent(this) == true) {
             android.widget.Toast.makeText(
                 this,
                 R.string.vault_share_blocked,
