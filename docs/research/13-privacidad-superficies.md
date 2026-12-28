@@ -33,6 +33,7 @@ Este permiso no se confunde con los modos visuales `DISCREET`, `BALANCED` y `COM
 - `MetadataRepository` guarda el contexto y sus overloads tipados usan `isVaultMetadataSong`: detecta `VaultSong`/IDs sintéticos y rutas canónicas del baúl, con fallo cerrado si no puede verificar el contexto.
 - `LyricsFragment` aplica un guard canónico a todas sus lecturas/acciones de letras; `LyricsOrchestrator` recibe contexto y preferencia de red para bloquear rutas del baúl y consultas remotas desactivadas.
 - `Song.isVaultContent(context)` centraliza la detección por tipo/ID y ruta canónica con fallo cerrado ante errores. `PlayerAlbumCoverFragment` y `CoverLyricsFragment` la aplican antes de leer letras; si el contexto no está disponible, la superficie se bloquea.
+- La misma policy se aplica a `SongDetailDialog`, `SongShareDialog`, `ShareInstagramStory`, `RecommendationsActivity`, `PlaylistDraftImportActivity` y `DjSessionActivity`, evitando que un `Song` plano con ruta privada reaparezca en listas, compartición o acciones DJ.
 
 ## Superficies que siguen pendientes
 
