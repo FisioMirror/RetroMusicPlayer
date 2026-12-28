@@ -26,6 +26,7 @@ import code.name.monkey.retromusic.service.staging.PlaylistDraftStatus
 import code.name.monkey.retromusic.service.staging.PlaylistDraftTrack
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,6 +94,8 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
                     PlaylistDraftMatcher.match(draft, candidates)
                 }
                 updateView()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showToast(R.string.playlist_draft_load_error)
                 updateView()
@@ -256,6 +259,8 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
                     }
                     .setNegativeButton(R.string.action_cancel, null)
                     .show()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 showToast(R.string.playlist_draft_load_error)
             }
@@ -312,6 +317,8 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
                 baseline = draft
                 showToast(getString(R.string.playlist_draft_saved, name))
                 finish()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 showToast(R.string.playlist_draft_write_error)
             }
