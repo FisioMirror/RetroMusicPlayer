@@ -104,6 +104,15 @@ private const val MIN_ARTIST_MISMATCH_SCORE = 85f
 private val ARTIST_CREDIT_SEPARATOR =
     Regex("""(?i)\s*(?:[,;]|&|\bfeat(?:uring)?\.?|\bft\.?|\bwith\b|\band\b)\s*""")
 
+internal fun isVaultIdentificationFile(context: Context?, file: File): Boolean {
+    val ctx = context ?: return true
+    return try {
+        VaultCryptoStore.isVaultPath(ctx, file.absolutePath)
+    } catch (_: Exception) {
+        true
+    }
+}
+
 /**
  * C1 — Identifica audio con AudD cuando el usuario habilitó el envío, conserva AcoustID
  * como proveedor legado explícito y siempre ofrece búsqueda textual como fallback.
@@ -395,14 +404,7 @@ class IdentifyRepository(
         result
     }
 
-    private fun isVault(file: File): Boolean {
-        val ctx = context ?: return false
-        return try {
-            VaultCryptoStore.isVaultPath(ctx, file.absolutePath)
-        } catch (_: Exception) {
-            true
-        }
-    }
+    private fun isVault(file: File): Boolean = isVaultIdentificationFile(context, file)
 
     private suspend fun identifyText(file: File): IdentifyResult {
         val track = textCandidates(file).firstOrNull() ?: return IdentifyResult(ok = false)
