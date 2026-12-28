@@ -20,6 +20,7 @@ import code.name.monkey.retromusic.service.djia.PlaylistDraftLibraryAdapter
 import code.name.monkey.retromusic.service.djia.PlaylistDraftMatcher
 import code.name.monkey.retromusic.service.djia.PlaylistDraftSongCandidate
 import code.name.monkey.retromusic.service.staging.PlaylistDraft
+import code.name.monkey.retromusic.service.staging.PlaylistDraftImportPolicy
 import code.name.monkey.retromusic.service.staging.PlaylistDraftParser
 import code.name.monkey.retromusic.service.staging.PlaylistDraftStatus
 import code.name.monkey.retromusic.service.staging.PlaylistDraftTrack
@@ -93,7 +94,7 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
                 }
                 updateView()
             } catch (e: Exception) {
-                showToast(getString(R.string.playlist_draft_load_error, e.message ?: e.javaClass.simpleName))
+                showToast(R.string.playlist_draft_load_error)
                 updateView()
             }
         }
@@ -256,7 +257,7 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
                     .setNegativeButton(R.string.action_cancel, null)
                     .show()
             } catch (e: Exception) {
-                showToast(getString(R.string.playlist_draft_load_error, e.message ?: e.javaClass.simpleName))
+                showToast(R.string.playlist_draft_load_error)
             }
         }
     }
@@ -286,6 +287,17 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
     private fun savePlaylist(name: String, selected: List<PlaylistDraftTrack>) {
         lifecycleScope.launch {
             try {
+                val songs = withContext(Dispatchers.IO) {
+                    PlaylistDraftImportPolicy.resolveSongs(
+                        selected = selected,
+                        librarySongs = librarySongs,
+                        isVault = { it.isVaultContent(applicationContext) }
+                    )
+                }
+                if (songs == null) {
+                    showToast(R.string.playlist_draft_no_matches)
+                    return@launch
+                }
                 val playlistId = withContext(Dispatchers.IO) {
                     val existing = repository.checkPlaylistExists(name)
                     if (existing.isEmpty()) {
@@ -294,21 +306,14 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
                         existing.first().playListId
                     }
                 }
-                val songs = selected.mapNotNull { track ->
-                    librarySongs.firstOrNull { it.id == track.matchedSongId }
-                }
-                if (songs.size != selected.size) {
-                    showToast(R.string.playlist_draft_no_matches)
-                    return@launch
-                }
                 withContext(Dispatchers.IO) {
                     repository.insertSongs(songs.map { it.toSongEntity(playlistId) })
                 }
                 baseline = draft
                 showToast(getString(R.string.playlist_draft_saved, name))
                 finish()
-            } catch (e: Exception) {
-                showToast(getString(R.string.playlist_draft_write_error, e.message ?: e.javaClass.simpleName))
+            } catch (_: Exception) {
+                showToast(R.string.playlist_draft_write_error)
             }
         }
     }
