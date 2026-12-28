@@ -19,10 +19,8 @@ package code.name.monkey.retromusic.repository
 import android.content.ContentResolver
 import android.database.Cursor
 import android.provider.BaseColumns
-import android.provider.MediaStore.Audio.AudioColumns
 import android.provider.MediaStore.Audio.Playlists.*
 import android.provider.MediaStore.Audio.PlaylistsColumns
-import code.name.monkey.retromusic.Constants
 import code.name.monkey.retromusic.extensions.getLong
 import code.name.monkey.retromusic.extensions.getString
 import code.name.monkey.retromusic.model.Playlist
@@ -131,20 +129,20 @@ class RealPlaylistRepository(
     override fun playlistSongs(playlistId: Long): List<Song> {
         val songs = arrayListOf<Song>()
         if (playlistId == -1L) return songs
-        val cursor = makePlaylistSongCursor(playlistId)
-
-        if (cursor != null && cursor.moveToFirst()) {
-            do {
-                songs.add(
-                    PlaylistSongsLoader.getPlaylistSongFromCursor(
-                        cursor,
-                        playlistId,
-                        composerFallback = ""
+        val cursor = PlaylistSongsLoader.makePlaylistSongCursor(contentResolver, playlistId)
+        cursor?.use {
+            if (it.moveToFirst()) {
+                do {
+                    songs.add(
+                        PlaylistSongsLoader.getPlaylistSongFromCursor(
+                            it,
+                            playlistId,
+                            composerFallback = ""
+                        )
                     )
-                )
-            } while (cursor.moveToNext())
+                } while (it.moveToNext())
+            }
         }
-        cursor?.close()
         return songs
     }
 
@@ -164,26 +162,4 @@ class RealPlaylistRepository(
         )
     }
 
-
-    private fun makePlaylistSongCursor(playlistId: Long): Cursor? {
-        return contentResolver.query(
-            Members.getContentUri("external", playlistId),
-            arrayOf(
-                Members.AUDIO_ID, // 0
-                AudioColumns.TITLE, // 1
-                AudioColumns.TRACK, // 2
-                AudioColumns.YEAR, // 3
-                AudioColumns.DURATION, // 4
-                Constants.DATA, // 5
-                AudioColumns.DATE_MODIFIED, // 6
-                AudioColumns.ALBUM_ID, // 7
-                AudioColumns.ALBUM, // 8
-                AudioColumns.ARTIST_ID, // 9
-                AudioColumns.ARTIST, // 10
-                Members._ID,//11
-                AudioColumns.COMPOSER,//12
-                "album_artist"//13
-            ), Constants.IS_MUSIC, null, Members.DEFAULT_SORT_ORDER
-        )
-    }
 }
