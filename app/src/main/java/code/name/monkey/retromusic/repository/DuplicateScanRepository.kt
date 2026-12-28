@@ -20,8 +20,8 @@ import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.djia.AudioCluster
 import code.name.monkey.retromusic.service.identify.FingerprintDecoder
 import code.name.monkey.retromusic.service.identify.FingerprintService
-import code.name.monkey.retromusic.service.vault.VaultCryptoStore
-import code.name.monkey.retromusic.service.vault.isVaultContent
+import code.name.monkey.retromusic.util.filterPublicSongs
+import code.name.monkey.retromusic.util.isPublicSongPath
 import code.name.monkey.retromusic.util.logE
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
@@ -97,7 +97,7 @@ class DuplicateScanRepository(
 
         ensureNotCancelled(job)
 
-        val songs = songRepository.songs().filterNot { it.isVaultContent() }
+        val songs = filterPublicSongs(songRepository.songs(), context)
         val total = songs.size
         var processed = 0
 
@@ -206,7 +206,7 @@ class DuplicateScanRepository(
         songs: List<Song>,
         threshold: Float = AudioCluster.DEFAULT_THRESHOLD
     ): List<AudioCluster.Cluster> = withContext(Dispatchers.IO) {
-        val vectors = songs.filterNot { it.isVaultContent() }.map { song ->
+        val vectors = filterPublicSongs(songs, context).map { song ->
             AudioCluster.trackVector(
                 songId = song.id,
                 title = song.title,
@@ -237,11 +237,11 @@ class DuplicateScanRepository(
                 } else {
                     val state = gson.fromJson(fingerprintsFile.readText(), CachedFingerprintState::class.java)
                     val items = state?.items ?: emptyList()
-                    if (items.any { VaultCryptoStore.isVaultPath(context, it.path) }) {
+                    val publicItems = items.filter { isPublicSongPath(context, it.path) }
+                    if (publicItems.size != items.size) {
                         fingerprintsFile.delete()
                     }
-                    items.filterNot { VaultCryptoStore.isVaultPath(context, it.path) }
-                        .associateBy { it.path }
+                    publicItems.associateBy { it.path }
                 }
             } catch (e: Exception) {
                 logE("caché de huellas ilegible, se reinicia (${e.javaClass.simpleName})")
@@ -450,7 +450,7 @@ class DuplicateScanRepository(
         // Reconstruir DuplicateSongInfo desde snapshot (sin bits, solo metadatos).
         // Los grupos se devuelven con miembros que no tienen bits (suficiente para la UI).
         if (groups.isEmpty()) return emptyList()
-        val byId = songRepository.songs().filterNot { it.isVaultContent() }.associateBy { it.id }
+        val byId = filterPublicSongs(songRepository.songs(), context).associateBy { it.id }
         return groups.mapNotNull { gs ->
             val repSong = byId[gs.representativeSongId] ?: return@mapNotNull null
             val representative = DuplicateSongInfo(
