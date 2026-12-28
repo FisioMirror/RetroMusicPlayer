@@ -575,11 +575,10 @@ fun MediaPlayer.setPlaybackSpeedPitch(speed: Float, pitch: Float) {
  * limpian después de usarlos, evitando fugas de estado entre transiciones.
  */
 object CrossFadeMarkerSource {
-    /** Marcadores de silencio del próximo track, o null si no hay datos disponibles. */
+    /**
+     * Marcadores de silencio del próximo track, o null si no hay datos disponibles.
+     * El setter de la propiedad (`markers = ...` / `CrossFadeMarkerSource.markers = ...`) establece
+     * los marcadores; no hace falta un `fun setMarkers` aparte (colisionaba en la JVM).
+     */
     var markers: SilenceDetector.Markers? = null
-
-    /** Establece los marcadores del próximo track. */
-    fun setMarkers(markers: SilenceDetector.Markers?) {
-        this.markers = markers
-    }
 }
