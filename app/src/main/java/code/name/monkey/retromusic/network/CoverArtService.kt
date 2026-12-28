@@ -356,9 +356,17 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
         private const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
         private val RETRYABLE_CODES = setOf(429, 503, 502, 408)
 
-        /** URL directa de Cover Art Archive para un MBID de release. */
+        /** URL directa de Cover Art Archive para un MBID de release (resolución 500 por defecto). */
         fun caaUrl(mbid: String): String =
-            "https://coverartarchive.org/release/${mbid.trim()}/front-500"
+            caaUrl(mbid, 500)
+
+        /** URL de Cover Art Archive con resolución específica (500, 1200, etc.). */
+        fun caaUrl(mbid: String, resolution: Int): String =
+            "https://coverartarchive.org/release/${mbid.trim()}/front-$resolution"
+
+        /** URLs de fallback de CAA: primero la resolución alta, luego la estándar. */
+        fun caaUrls(mbid: String): List<String> =
+            listOf(caaUrl(mbid, 1200), caaUrl(mbid, 500))
 
         operator fun invoke(): CoverArtService = CoverArtService(
             OkHttpClient.Builder()
