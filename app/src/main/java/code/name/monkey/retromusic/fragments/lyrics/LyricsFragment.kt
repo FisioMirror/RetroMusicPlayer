@@ -45,6 +45,7 @@ import code.name.monkey.retromusic.lyrics.LrcView
 import code.name.monkey.retromusic.lyrics.provider.LyricsOrchestrator
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.FileUtils
 import code.name.monkey.retromusic.util.LyricUtil
@@ -79,7 +80,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
 
     private val googleSearchLrcUrl: String
         get() {
-            if (song.isVaultContent()) return ""
+            if (isVaultSong(song)) return ""
             var baseUrl = "http://www.google.com/search?"
             var query = song.title + "+" + song.artistName
             query = "q=" + query.replace(" ", "+") + " lyrics"
@@ -94,13 +95,13 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
         // Normal lyrics launcher
         normalLyricsLauncher =
             registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
-                if (it.resultCode == Activity.RESULT_OK && !song.isVaultContent()) {
+                if (it.resultCode == Activity.RESULT_OK && !isVaultSong(song)) {
                     FileUtils.copyFileToUri(requireContext(), cacheFile, song.uri)
                 }
             }
         editSyncedLyricsLauncher =
             registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
-                if (it.resultCode == Activity.RESULT_OK && !song.isVaultContent()) {
+                if (it.resultCode == Activity.RESULT_OK && !isVaultSong(song)) {
                     requireContext().contentResolver.openOutputStream(syncedFileUri)?.use { os ->
                         (os as FileOutputStream).channel.truncate(0)
                         os.write(syncedLyrics.toByteArray())
@@ -172,6 +173,16 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
         song = MusicPlayerRemote.currentSong
     }
 
+    private fun isVaultSong(song: Song): Boolean {
+        if (song.isVaultContent()) return true
+        val ctx = context ?: return true
+        return try {
+            VaultCryptoStore.isVaultPath(ctx, song.data)
+        } catch (_: Exception) {
+            true
+        }
+    }
+
     private fun showVaultLyricsBlocked() {
         android.widget.Toast.makeText(
             requireContext(),
@@ -204,7 +215,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
         if (item.itemId == R.id.action_search) {
-            if (song.isVaultContent()) {
+            if (isVaultSong(song)) {
                 showVaultLyricsBlocked()
             } else {
                 openUrl(googleSearchLrcUrl)
@@ -215,7 +226,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
 
     @SuppressLint("CheckResult")
     private fun editNormalLyrics(lyrics: String? = null) {
-        if (song.isVaultContent()) {
+        if (isVaultSong(song)) {
             showVaultLyricsBlocked()
             return
         }
@@ -273,7 +284,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
 
     @SuppressLint("CheckResult")
     private fun editSyncedLyrics(lyrics: String? = null) {
-        if (song.isVaultContent()) {
+        if (isVaultSong(song)) {
             showVaultLyricsBlocked()
             return
         }
@@ -331,7 +342,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     }
 
     private fun loadNormalLyrics() {
-        if (song.isVaultContent()) {
+        if (isVaultSong(song)) {
             binding.normalLyrics.isVisible = false
             binding.noLyricsFound.isVisible = true
             binding.noLyricsFound.setText(R.string.lyrics_vault_blocked)
@@ -354,7 +365,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
      * @return success
      */
     private fun loadLRCLyrics(): Boolean {
-        if (song.isVaultContent()) return false
+        if (isVaultSong(song)) return false
         val lrcFile = LyricUtil.getSyncedLyricsFile(song)
         if (lrcFile != null) {
             binding.lyricsView.loadLrc(lrcFile)
@@ -371,7 +382,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     }
 
     private fun loadLyrics() {
-        if (song.isVaultContent()) {
+        if (isVaultSong(song)) {
             binding.lyricsView.isVisible = false
             binding.normalLyrics.isVisible = false
             binding.noLyricsFound.isVisible = true
@@ -402,15 +413,26 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
      * Nunca lanza: si no hay letra o falla la red, se deja el estado "no encontrada".
      */
     private fun loadRemoteLyrics() {
-        if (song.isVaultContent()) {
+        if (isVaultSong(song)) {
             showVaultLyricsBlocked()
             return
         }
+        if (!PreferenceUtil.networkMetadataEnabled) {
+            android.widget.Toast.makeText(
+                requireContext(),
+                R.string.network_metadata_disabled,
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        val appContext = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 LyricsOrchestrator(
                     remoteEnabled = PreferenceUtil.lyricsRemoteEnabled,
-                    neteaseFallback = PreferenceUtil.lyricsNetEaseFallback
+                    neteaseFallback = PreferenceUtil.lyricsNetEaseFallback,
+                    networkEnabled = PreferenceUtil.networkMetadataEnabled,
+                    context = appContext
                 ).fetchLyrics(
                     song = song,
                     artistName = song.artistName,

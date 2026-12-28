@@ -293,6 +293,32 @@ class LyricsProviderTest {
     }
 
     @Test
+    fun orquestador_redMetadatosDesactivada_noLlamaProveedores() {
+        val providerCalled = AtomicBoolean(false)
+        val provider = object : LyricsProvider {
+            override suspend fun fetch(
+                song: Song, artistName: String, trackName: String,
+                albumName: String?, durationSec: Int?
+            ): LyricsResult {
+                providerCalled.set(true)
+                return LyricsResult("Letra", null, LyricsSource.LRCLIB)
+            }
+        }
+        val orch = LyricsOrchestrator(
+            primary = provider,
+            fallback = provider,
+            remoteEnabled = true,
+            neteaseFallback = true,
+            networkEnabled = false
+        )
+
+        val result = runBlocking { orch.fetchLyrics(song(), "A", "B", null, null) }
+
+        assertNull(result)
+        assertFalse(providerCalled.get())
+    }
+
+    @Test
     fun orquestador_lrclibFalla_neteaseFallbackApagado_devuelveNull() {
         val primary = object : LyricsProvider {
             override suspend fun fetch(

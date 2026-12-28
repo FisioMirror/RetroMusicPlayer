@@ -1,6 +1,7 @@
 package code.name.monkey.retromusic.lyrics.provider
 
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.PreferenceUtil
 
@@ -74,7 +75,9 @@ class LyricsOrchestrator(
     // PreferenceUtil (que requiere Contexto de Android) en la firma del constructor;
     // se pasan explícitamente desde MetadataRepository y desde los tests.
     private val remoteEnabled: Boolean = false,
-    private val neteaseFallback: Boolean = false
+    private val neteaseFallback: Boolean = false,
+    private val networkEnabled: Boolean = true,
+    private val context: android.content.Context? = null
 ) {
 
     /**
@@ -90,8 +93,16 @@ class LyricsOrchestrator(
         albumName: String?,
         durationSec: Int?
     ): Pair<String, Boolean>? {
-        if (song.isVaultContent() || !remoteEnabled) {
+        if (song.isVaultContent() || !remoteEnabled || !networkEnabled) {
             return null
+        }
+        if (context != null) {
+            val vaultPath = try {
+                VaultCryptoStore.isVaultPath(context, song.data)
+            } catch (_: Exception) {
+                true
+            }
+            if (vaultPath) return null
         }
 
         // 1. Primario: LRCLIB.
