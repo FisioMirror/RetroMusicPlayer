@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.repository.SongRepository
+import code.name.monkey.retromusic.service.djia.HealthIssueActionPlanner
 import code.name.monkey.retromusic.service.djia.LibraryHealthAnalyzer
 import code.name.monkey.retromusic.util.filterPublicLibraryHealthSongs
 import com.google.android.material.color.MaterialColors
@@ -157,6 +158,27 @@ class LibraryHealthActivity : AppCompatActivity() {
                     textSize = 12f
                 }
             )
+
+            // D5b: acciones recomendadas desde el planificador puro (sin navegar ni editar aquí).
+            val plan = HealthIssueActionPlanner.planForIssue(issue)
+            if (plan.actions.isNotEmpty()) {
+                card.addView(
+                    TextView(this).apply {
+                        text = getString(R.string.library_health_actions) + ": " +
+                            plan.actions.joinToString(" • ") { it.label }
+                        textSize = 11f
+                        setPadding(0, dp(4), 0, 0)
+                        setTextColor(
+                            MaterialColors.getColor(
+                                this@LibraryHealthActivity,
+                                com.google.android.material.R.attr.colorOnSurface,
+                                Color.GRAY
+                            )
+                        )
+                    }
+                )
+            }
+
             containerIssues.addView(card)
         }
     }
