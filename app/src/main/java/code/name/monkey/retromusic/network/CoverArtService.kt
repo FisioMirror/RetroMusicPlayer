@@ -129,7 +129,10 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
                 .get()
                 .build()
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful || response.contentLength() > MAX_IMAGE_BYTES.toLong()) {
+                val body = response.body
+                if (!response.isSuccessful || body == null ||
+                    body.contentLength() > MAX_IMAGE_BYTES.toLong()
+                ) {
                     return@withContext null
                 }
                 val contentType = response.header("Content-Type")
@@ -137,7 +140,7 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
                     ?.trim()
                     ?.lowercase(Locale.ROOT)
                 if (contentType?.startsWith("image/") != true) return@withContext null
-                val input = response.body?.byteStream() ?: return@withContext null
+                val input = body.byteStream()
                 val output = ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
                 var total = 0

@@ -117,7 +117,7 @@ internal object AuddResponseMapper {
     private fun String.year(): Int? = take(4).toIntOrNull()
 
     private fun JsonObject?.artistCredit(): String? {
-        val array = get("artist_credit") as? JsonArray ?: return null
+        val array = this?.get("artist_credit") as? JsonArray ?: return null
         return array.mapNotNull { element ->
             when {
                 element.isJsonPrimitive -> element.asString.trim().takeIf(String::isNotBlank)
@@ -129,7 +129,7 @@ internal object AuddResponseMapper {
     }
 
     private fun JsonObject?.genre(): String? {
-        val array = get("genres") as? JsonArray ?: return null
+        val array = this?.get("genres") as? JsonArray ?: return null
         return array.mapNotNull { element ->
             if (element.isJsonObject) element.asJsonObject.string("name")
             else if (element.isJsonPrimitive) element.asString.trim().takeIf(String::isNotBlank)

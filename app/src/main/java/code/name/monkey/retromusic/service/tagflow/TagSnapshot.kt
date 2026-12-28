@@ -61,6 +61,8 @@ data class TagSnapshot(
     fun artworkMimeTypes(): List<String> = artwork.map { it.mimeType }
 }
 
+private const val TAG_SNAPSHOT_SCHEMA = 1
+
 private data class TagSnapshotFile(
     val schema: Int = TAG_SNAPSHOT_SCHEMA,
     val snapshots: List<TagSnapshot> = emptyList()
@@ -260,7 +262,6 @@ class TagSnapshotStore(context: Context) {
 
     private companion object {
         const val FILE_NAME = "tag_undo.json"
-        const val TAG_SNAPSHOT_SCHEMA = 1
         const val MAX_SNAPSHOTS = TAG_BACKUP_MAX_SONGS
         const val MAX_JSON_BYTES = 50 * 1024 * 1024
     }

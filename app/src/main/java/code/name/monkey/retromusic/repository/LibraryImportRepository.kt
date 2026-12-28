@@ -181,12 +181,12 @@ class LibraryImportRepository(
                         context,
                         arrayOf(target.absolutePath),
                         if (mimeType == null) null else arrayOf(mimeType),
-                        null
-                    ) { _, scanUri ->
-                        if (continuation.isActive) {
-                            continuation.resumeWith(Result.success(scanUri != null))
+                        MediaScannerConnection.OnScanCompletedListener { _, scanUri ->
+                            if (continuation.isActive) {
+                                continuation.resumeWith(Result.success(scanUri != null))
+                            }
                         }
-                    }
+                    )
                 }
             }
             if (scanned != true) throw IOException("MediaStore scan failed")

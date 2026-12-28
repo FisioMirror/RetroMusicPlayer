@@ -144,7 +144,7 @@ class LibraryHealthActivity : AppCompatActivity() {
                         MaterialColors.getColor(
                             this@LibraryHealthActivity,
                             severityColorAttr,
-                            Color.DARK_GRAY
+                            Color.DKGRAY
                         )
                     )
                 }
@@ -152,7 +152,7 @@ class LibraryHealthActivity : AppCompatActivity() {
             card.addView(
                 TextView(this).apply {
                     text = "${issue.title} — ${issue.artist}"
-                    textStyle = android.graphics.Typeface.BOLD
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
                     textSize = 14f
                 }
             )

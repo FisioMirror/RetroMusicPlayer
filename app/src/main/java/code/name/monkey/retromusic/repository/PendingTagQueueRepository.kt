@@ -103,18 +103,19 @@ class PendingTagQueueRepository(context: Context) {
 
     private fun loadLocked(): MutableList<PendingTagItem> {
         items?.let { return it }
-        val loaded = try {
+        val loaded: MutableList<PendingTagItem> = try {
             if (!file.exists()) {
-                mutableListOf()
+                mutableListOf<PendingTagItem>()
             } else {
-                gson.fromJson(
+                val parsed: MutableList<PendingTagItem>? = gson.fromJson(
                     file.readText(),
                     object : TypeToken<MutableList<PendingTagItem>>() {}.type
-                ) ?: mutableListOf()
+                )
+                parsed ?: mutableListOf()
             }
         } catch (e: Exception) {
             logE("pending tags queue ilegible, se reinicia (${e.javaClass.simpleName})")
-            mutableListOf()
+            mutableListOf<PendingTagItem>()
         }
         val sanitized = loaded.filterNot(::isVaultItem).toMutableList()
         if (sanitized.size != loaded.size) saveLocked(sanitized)
