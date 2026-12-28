@@ -4,7 +4,7 @@
 
 ## Identificación con AcoustID
 
-La ruta principal sigue siendo Chromaprint/fpcalc local → AcoustID → MusicBrainz. No hay evidencia en este cambio de que AcoustID esté caído; la mejora evita depender de una sola respuesta.
+AcoustID se conserva sólo como proveedor legado explícito; no se da por operativo. La ruta principal de identificación por audio es AudD, opt-in, con token del usuario y consentimiento explícito de subida. Cuando AcoustID no está configurado, falla o no devuelve candidatos, la aplicación puede recuperar por metadatos locales y candidatos Deezer/iTunes, sin presentarlo como fingerprinting.
 
 Cuando AcoustID no tiene clave, falla, está limitado o no devuelve candidatos, `IdentifyRepository` lee título/artista locales (con nombre de archivo como último recurso) y consulta los candidatos ya disponibles de Deezer/iTunes mediante `CoverArtService.searchTrackCandidates`. Las candidatas se ordenan por similitud de artista, título y duración y conservan su origen. La aplicación no escribe etiquetas sin la confirmación correspondiente y el baúl sigue excluido de los escaneos automatizados.
 
@@ -35,3 +35,10 @@ No implementa OAuth ni creación de playlists en Spotify, Deezer, YouTube Music 
 ## Límites de este avance
 
 No se modificó el POC de YouTube ni se agregaron descargas de audio. No se agregaron credenciales, endpoints privados ni integraciones de cuentas. Los cambios de código y tests de este archivo de trabajo todavía no se afirman como compilados o verdes; la verificación local disponible debe complementarse con CI cuando el acceso lo permita.
+
+## Controles de privacidad y revisión de coincidencias
+
+- `network_metadata_enabled` (default `true`) permite desactivar solicitudes nuevas de metadatos, portadas e identificación desde ajustes avanzados. Es un control de metadatos online, no un corte global de todos los clientes HTTP.
+- `RecommendationsActivity` excluye contenido del baúl de candidatos y seeds online y bloquea acciones de editor/red para esas canciones; `AudioIdentifyActivity` aplica guards canónicos antes de identificar o abrir previews/editors.
+- `PlaylistTransferPlanner` y `PlaylistDraftMatcher` usan un margen de ambigüedad de 5 puntos: coincidencias cercanas quedan en `NEEDS_REVIEW` para decisión manual.
+- No se agregaron OAuth, escritura remota en cuentas de streaming ni descargas de audio. Esos pasos siguen bloqueados hasta elegir proveedor y recibir autorización explícita.

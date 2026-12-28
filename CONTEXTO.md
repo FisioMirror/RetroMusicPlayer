@@ -41,11 +41,11 @@ Cerrar RetroMusicPlayer + TagFlow al 100%: integrar DJ IA, baúl, inventario com
 
 ## 3. ESTADO DE FUNCIONALIDADES (Fuente de verdad: FEATURE_INVENTORY.md)
 
-### ✅ Fase 1 — COMPLETADA (100%)
+### ✅ Fase 1 — base completada; cambios recientes pendientes de verificación
 
 | ID | Función | Estado | Evidencia |
 |----|---------|--------|-----------|
-| N13 | Singleton `TaskCenter` en memoria con `TaskHandle.awaitActive()` | ✅ | Commit `bed28eb`, verificado en dispositivo |
+| N13 | Singleton `TaskCenter` en memoria con `TaskHandle.awaitActive()` | 🚧 | Base `bed28eb` verificada históricamente; el fix local `198da8d` corrige `awaitActive` al completar/fallar/cancelar en pausa y agrega regresiones, pero requiere CI/dispositivo para validar la nueva iteración |
 | F6 | Backup/export del baúl cifrado (PBKDF2 + AES-GCM, `.rmvault`) | ✅ | Verificado 100% en dispositivo: export 1938 B, restore correcto/incorrecto, sin duplicados |
 | A8 | Restaurar original al archivo SAF (copia descifrada en documento original) | ✅ | Implementado y cableado. `VaultPickerFragment.startRestoreToOriginal()`, diálogos de permiso/confirmación, `TreeScan` profundidad 32+anti-ciclos, `pendingRestoreItemId`, excluye `vault_saf.xml` de backup/data_extraction |
 | I3 | Suite de tests JVM con Robolectric 4.16.1 (547 tests, 0 fallos) | ✅ | CI verde run 52074140189. Tests: TaskCenter (11), ScrobbleRepository (5), ScrobbleDispatcher, ScrobbleKeyProvider, VaultItemDao (9), RoomMigration (23→29), VaultRepository (10), VaultSafAccess, TitleCleaner (7), ScrobbleProtocol |
@@ -74,7 +74,7 @@ Cerrar RetroMusicPlayer + TagFlow al 100%: integrar DJ IA, baúl, inventario com
 | DJ-D4 | Modo Cápsula | ✅ | Verificado CI run 51243138633 (186 tests) |
 | E1 | Aviso doble scrobble (Pano instalado + nativo activo) | 🚧 | `PanoScrobblerDetector`, `hasDoubleScrobbleRisk()`, `avoid_double_scrobble`, UI en `ScrobbleSettingsFragment` |
 | A2 | Persistir descartes (skip/dismiss) | 🚧 | `PreferenceUtil.dismissedSongIds`, `TasteProfile.fromEvents()` filtra descartados |
-| K1-K3/N3 | Importación asistida (bloque Y) | 🚧 | `StagingAssetDraft`, `ImportAssistant`, `ImportAssistantDialogFragment` creados; solo diseño en docs, falta UI completa y batch import real |
+| K1-K3/N3 | Importación asistida (bloque Y) | 🚧 | `ImportAssistant`, diálogo conectado a `VaultPickerFragment`, selección/progreso/resultados, duplicados SHA-256 y destino baúl/biblioteca implementados en `30aeba2`; faltan build/tests CI y validación en dispositivo |
 
 ### ⛔ Bloqueados / Descartados
 

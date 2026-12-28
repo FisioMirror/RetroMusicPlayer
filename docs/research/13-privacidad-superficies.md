@@ -26,10 +26,13 @@ Este permiso no se confunde con los modos visuales `DISCREET`, `BALANCED` y `COM
 - La importación asistida del baúl no hace llamadas de red ni exporta metadatos: calcula hashes localmente, conserva los originales y exige confirmación antes de copiar a baúl o biblioteca. La detección de duplicados de MediaStore sólo compara contenido local y no publica información del baúl.
 - `DuplicateScanRepository` excluye `VaultSong`/IDs sintéticos del escaneo, clusters y reconstrucción de grupos; descarta la caché de huellas si contiene rutas canónicas del baúl, incluso con blobs eliminados. `VaultCryptoStore.isVaultPath` permite detectar esas rutas sin exigir que el archivo exista.
 - Los editors individual y por lotes bloquean rutas del baúl antes de leer tags o resolver URIs; `TagWriter` y `SAFUtil` ya no escriben rutas, URIs, mensajes de excepción ni trazas sensibles en logs/toasts.
+- `PendingTagQueueRepository` rechaza entradas del baúl al encolar y purga las entradas persistidas con rutas canónicas al cargar; `RecommendationsActivity`, `AudioIdentifyActivity`, `TagAutomationActivity`, `ArtistMismatchScanRepository` e `IdentifyRepository` aplican filtros canónicos equivalentes.
+- `backup_rules.xml` y `data_extraction_rules.xml` excluyen bases de playlists/reproducción/historial/contadores, cola de etiquetas, huellas/duplicados, undo, actividad y cachés de metadatos/voz DJ.
+- `PreferenceUtil.networkMetadataEnabled` y los guards de `CoverArtService`/`MetadataRepository` impiden nuevas solicitudes online de metadatos/portadas/identificación cuando el usuario desactiva la preferencia, conservando sólo caché local.
 
 ## Superficies que siguen pendientes
 
-Ya se aplicó presentación genérica o bloqueo de exportación en las superficies anteriores. Todavía falta auditar exhaustivamente la caché binaria de Glide y los logs de terceros, además de validar en dispositivo notificaciones, lockscreen, Android Auto, widgets, recents y letras con una pista real del baúl. No se debe marcar N12 como completo hasta esas pruebas.
+Ya se aplicó presentación genérica o bloqueo de exportación en las superficies anteriores. Todavía falta auditar exhaustivamente la caché binaria de Glide y los logs de terceros, además de validar en dispositivo notificaciones, lockscreen, Android Auto, widgets, recents, letras, colas persistidas y exclusiones de backup con una pista real del baúl. No se debe marcar N12 como completo hasta esas pruebas.
 
 ## Próximo orden recomendado
 
