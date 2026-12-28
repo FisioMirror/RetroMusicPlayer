@@ -25,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,7 +48,7 @@ class ImportAssistantTest {
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
         dao = FakeVaultItemDao()
-        assistant = ImportAssistant(context, dao)
+        assistant = ImportAssistant(context, dao, headerValidator = { _, _ -> true })
     }
 
     @Test
@@ -134,6 +135,20 @@ class ImportAssistantTest {
         val drafts = assistant.prepareUris(listOf(uri1, uri2))
         assertEquals(StagingDraftState.PENDING, drafts[0].state)
         assertEquals(StagingDraftState.DUPLICATE, drafts[1].state)
+    }
+
+    @Test
+    fun prepareUri_headerInvalido_noQuedaSeleccionable() = runBlocking {
+        val invalidAssistant = ImportAssistant(context, dao, headerValidator = { _, _ -> false })
+        val uri = Uri.parse("content://test/audio/corrupto.mp3")
+        shadowOf(context.contentResolver).registerInputStream(
+            uri,
+            ByteArrayInputStream("no es audio".toByteArray())
+        )
+
+        val draft = invalidAssistant.prepareUris(listOf(uri)).single()
+        assertTrue(draft.validationFailed)
+        assertTrue(invalidAssistant.pending(listOf(draft)).isEmpty())
     }
 
     @Test

@@ -34,7 +34,10 @@ import java.security.MessageDigest
  */
 class ImportAssistant(
     private val context: Context,
-    private val vaultItemDao: VaultItemDao
+    private val vaultItemDao: VaultItemDao,
+    private val headerValidator: (Context, Uri) -> Boolean = { ctx, uri ->
+        AudioHeaderValidator.validate(ctx, uri)
+    }
 ) {
 
     private val cleaner = TitleCleaner
@@ -81,6 +84,7 @@ class ImportAssistant(
             .substringAfterLast('\\')
         val titleBase = fileName.substringBeforeLast('.', fileName)
         val existing = vaultItemDao.findBySha256(snapshot.sha256)
+        val headerValid = runCatching { headerValidator(context, uri) }.getOrDefault(false)
         val now = System.currentTimeMillis()
         return StagingAssetDraft(
             sourceUri = uri.toString(),
@@ -101,7 +105,8 @@ class ImportAssistant(
             state = if (existing != null) StagingDraftState.DUPLICATE else StagingDraftState.PENDING,
             duplicateOf = existing?.id,
             createdAt = now,
-            expiresAt = now + StagingAssetDraft.EXPIRY_MS
+            expiresAt = now + StagingAssetDraft.EXPIRY_MS,
+            validationFailed = !headerValid
         )
     }
 
