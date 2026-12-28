@@ -67,7 +67,18 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="12dp"
-        android:layout_marginBottom="12dp"
+        android:layout_marginBottom="4dp"
         android:text="@string/batch_tag_clean_titles" />
+
+    <!-- A1: reglas configurables de limpieza (marcadores, feat., frases propias y excepciones). -->
+    <Button
+        android:id="@+id/btn_clean_rules"
+        style="?attr/borderlessButtonStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="8dp"
+        android:text="@string/tag_clean_rules_button" />
 
 </LinearLayout>

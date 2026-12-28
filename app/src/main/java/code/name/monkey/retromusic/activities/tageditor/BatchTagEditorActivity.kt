@@ -42,6 +42,7 @@ import code.name.monkey.retromusic.service.tagflow.TagSnapshotStore
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.util.TitleCleaner
+import code.name.monkey.retromusic.service.tagclean.TitleCleanEngine
 import code.name.monkey.retromusic.databinding.ActivityBatchTagEditorBinding
 import code.name.monkey.retromusic.extensions.showToast
 import androidx.lifecycle.lifecycleScope
@@ -216,48 +217,81 @@ class BatchTagEditorActivity : AppCompatActivity() {
             confirmUndo()
         }
         binding.btnCleanTitles.setOnClickListener { previewCleanTitles() }
+        binding.btnCleanRules.setOnClickListener { TitleCleanRulesDialog.show(this) }
         loadPersistentUndo()
         updateUndoButton()
     }
 
-    /** A1 — Previsualiza y aplica la limpieza de sufijos basura ("Official Video", "320K", "HD"). */
+    /**
+     * A1 — Previsualiza y aplica la limpieza de títulos con las reglas del usuario
+     * ([TitleCleaner.cleanForTag]: basura, versiones activadas, frases propias, excepciones y
+     * «feat.» → artista). Nada se escribe sin el preview y siempre queda undo persistente.
+     */
     private fun previewCleanTitles() {
         if (selectedPaths.isEmpty()) {
             showToast(R.string.batch_tag_empty_selection, Toast.LENGTH_SHORT)
             return
         }
 
-        val changes = LinkedHashMap<String, Pair<String, String>>()
+        val rules = TitleCleaner.rules
+        val changes = LinkedHashMap<String, Map<JaudioFieldKey, String>>()
+        val lines = mutableListOf<String>()
+        var protectedCount = 0
         for (path in selectedPaths) {
-            val current = readTags(path)[JaudioFieldKey.TITLE] ?: ""
-            val cleaned = TitleCleaner.clean(current)
-            if (current.isNotBlank() && cleaned != current) {
-                changes[path] = current to cleaned
+            val tags = readTags(path)
+            val current = tags[JaudioFieldKey.TITLE] ?: ""
+            if (current.isBlank()) continue
+            val result = TitleCleaner.cleanForTag(current, rules)
+            if (result.protectedByException) protectedCount++
+            if (!result.changed) continue
+            val fields = LinkedHashMap<JaudioFieldKey, String>()
+            if (result.title != current) fields[JaudioFieldKey.TITLE] = result.title
+            val currentArtist = tags[JaudioFieldKey.ARTIST] ?: ""
+            val newArtist = TitleCleanEngine.mergeArtist(currentArtist, result.featuredArtists)
+            if (result.featuredArtists.isNotEmpty() && newArtist != currentArtist.trim()) {
+                fields[JaudioFieldKey.ARTIST] = newArtist
             }
+            if (fields.isEmpty()) continue
+            changes[path] = fields
+            val line = StringBuilder("• ${File(path).name}\n    $current → ${result.title}")
+            fields[JaudioFieldKey.ARTIST]?.let { artist ->
+                line.append("\n    ").append(getString(R.string.tag_clean_preview_artist, currentArtist, artist))
+            }
+            lines += line.toString()
         }
 
         if (changes.isEmpty()) {
-            showToast(R.string.batch_tag_nothing_to_clean, Toast.LENGTH_SHORT)
+            AlertDialog.Builder(this)
+                .setTitle(R.string.batch_tag_clean_preview_title)
+                .setMessage(
+                    if (protectedCount > 0) getString(R.string.tag_clean_nothing_protected, protectedCount)
+                    else getString(R.string.batch_tag_nothing_to_clean)
+                )
+                .setNegativeButton(android.R.string.ok, null)
+                .setNeutralButton(R.string.tag_clean_rules_button) { _, _ ->
+                    TitleCleanRulesDialog.show(this) { previewCleanTitles() }
+                }
+                .show()
             return
         }
 
-        val lines = changes.map { (path, pair) ->
-            val (old, new) = pair
-            "• ${File(path).name}\n    $old → $new"
-        }
-
+        val header = getString(R.string.tag_clean_preview_count, changes.size) +
+            if (protectedCount > 0) "\n" + getString(R.string.tag_clean_preview_protected, protectedCount) else ""
         AlertDialog.Builder(this)
             .setTitle(R.string.batch_tag_clean_preview_title)
-            .setMessage(lines.joinToString("\n"))
+            .setMessage(header + "\n\n" + lines.joinToString("\n"))
             .setNegativeButton(R.string.action_cancel, null)
+            .setNeutralButton(R.string.tag_clean_rules_button) { _, _ ->
+                TitleCleanRulesDialog.show(this) { previewCleanTitles() }
+            }
             .setPositiveButton(R.string.batch_tag_clean_apply) { _, _ ->
                 applyCleanedTitles(changes)
             }
             .show()
     }
 
-    /** Escribe los títulos limpios por archivo; guarda snapshot para que Deshacer siga funcionando. */
-    private fun applyCleanedTitles(changes: Map<String, Pair<String, String>>) {
+    /** Escribe los cambios por archivo; guarda snapshot para que Deshacer siga funcionando. */
+    private fun applyCleanedTitles(changes: Map<String, Map<JaudioFieldKey, String>>) {
         lifecycleScope.launch {
             val snapshots = createPersistentUndo(changes.keys.toList())
             if (snapshots == null) {
@@ -269,10 +303,8 @@ class BatchTagEditorActivity : AppCompatActivity() {
         }
     }
 
-    private fun applyCleanedTitlesWithSnapshots(changes: Map<String, Pair<String, String>>) {
-        val entries = changes.entries.map { (path, pair) ->
-            path to (mapOf<JaudioFieldKey, String>(JaudioFieldKey.TITLE to pair.second) as Map<JaudioFieldKey, String>)
-        }
+    private fun applyCleanedTitlesWithSnapshots(changes: Map<String, Map<JaudioFieldKey, String>>) {
+        val entries = changes.entries.map { (path, fields) -> path to fields }
         if (VersionUtils.hasR()) {
             writeBatchViaSaf(entries, BatchSafAction.CLEAN)
             return
@@ -281,14 +313,14 @@ class BatchTagEditorActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val writeSucceeded = withContext(Dispatchers.IO) {
                 var allSucceeded = true
-                for ((path, pair) in changes) {
+                for ((path, fields) in changes) {
                     if (path.isBlank() || VaultCryptoStore.isVaultPath(this@BatchTagEditorActivity, path)) {
                         allSucceeded = false
                         continue
                     }
                     val info = code.name.monkey.retromusic.model.AudioTagInfo(
                         filePaths = listOf(path),
-                        fieldKeyValueMap = mapOf(JaudioFieldKey.TITLE to pair.second),
+                        fieldKeyValueMap = fields,
                         artworkInfo = null
                     )
                     val fileSucceeded = TagWriter.writeTagsToFiles(this@BatchTagEditorActivity, info)
