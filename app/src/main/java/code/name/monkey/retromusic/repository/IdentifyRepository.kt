@@ -24,6 +24,7 @@ import code.name.monkey.retromusic.network.HttpRateLimiter
 import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.service.djia.MusicTextSimilarity
 import code.name.monkey.retromusic.service.identify.FingerprintService
+import code.name.monkey.retromusic.service.metadata.ReleaseGroupSelector
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.retromusic.util.PreferenceUtil
@@ -282,8 +283,8 @@ class IdentifyRepository(
                 it.name ?: it.artist?.name
             }?.takeIf { it.isNotBlank() }
                 ?: bestRecording.artists?.firstOrNull()?.name,
-            album = bestRecording.releaseGroups?.firstOrNull()?.title
-                ?: enriched?.releases?.firstOrNull()?.title,
+            album = bestReleaseTitle(bestRecording.releases)
+                ?: bestReleaseTitle(enriched?.releases),
             genre = genre,
             year = year,
             score = ((bestResult?.score ?: 0.0) * 100).toFloat(),
@@ -402,6 +403,23 @@ class IdentifyRepository(
         }
         candidateCache.put(cacheKey, result)
         result
+    }
+
+    /** A3: selecciona el mejor release/edición usando ReleaseGroupSelector en lugar de tomar el primero. */
+    private fun bestReleaseTitle(releases: List<code.name.monkey.retromusic.network.MusicBrainzService.MbRelease>?): String? {
+        if (releases.isNullOrEmpty()) return null
+        val candidates = releases.map { r ->
+            ReleaseGroupSelector.ReleaseInfo(
+                id = r.id ?: "",
+                title = r.title ?: "",
+                type = "",
+                year = r.date?.take(4)?.toIntOrNull() ?: 0,
+                country = "",
+                isOfficial = true,
+                date = r.date ?: ""
+            )
+        }
+        return ReleaseGroupSelector.selectBestRelease(candidates)?.selected?.title
     }
 
     private fun isVault(file: File): Boolean = isVaultIdentificationFile(context, file)

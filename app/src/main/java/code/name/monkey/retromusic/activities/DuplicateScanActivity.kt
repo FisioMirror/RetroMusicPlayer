@@ -34,6 +34,7 @@ import code.name.monkey.retromusic.repository.DuplicateScanRepository
 import code.name.monkey.retromusic.service.djia.AudioCluster
 import code.name.monkey.retromusic.service.djia.AudioCluster.Cluster
 import code.name.monkey.retromusic.service.djia.AudioCluster.Reason
+import code.name.monkey.retromusic.service.identity.TrackIdentity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -60,6 +61,8 @@ class DuplicateScanActivity : AppCompatActivity() {
     private val adapter = DuplicateGroupAdapter { group -> showReferencePicker(group) }
     /** Adaptador de la sección de agrupamiento por sonido (C2). */
     private val clusterAdapter = DuplicateClusterAdapter()
+    /** Adaptador de la sección de agrupamiento por obra canónica (TrackIdentity). */
+    private val canonicalWorksAdapter = CanonicalWorksAdapter()
 
     /** Coroutine propio: se cancela al salir para no seguir escaneando con la vista muerta. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -78,6 +81,7 @@ class DuplicateScanActivity : AppCompatActivity() {
 
         binding.listGroups.adapter = adapter
         binding.listAudioClusters.adapter = clusterAdapter
+        binding.listCanonicalWorks.adapter = canonicalWorksAdapter
 
         binding.btnScan.setOnClickListener { startScan() }
         binding.btnCancel.setOnClickListener {
@@ -149,6 +153,36 @@ class DuplicateScanActivity : AppCompatActivity() {
                 View.GONE
             }
             clusterAdapter.submit(clusters)
+
+            // TrackIdentity: agrupar canciones por obra canónica (mismo artista/título normalizado)
+            val allSongs = result.groups
+                .flatMap { it.allSongs.map { it.song } }
+                .distinctBy { it.id }
+            val canonicalWorks = allSongs.groupBy {
+                TrackIdentity.CanonicalWorkId.from(it.artistName, it.title, it.year)
+            }
+            val workList = canonicalWorks.entries.map { (workId, songs) ->
+                CanonicalWorkEntry(
+                    workId = workId,
+                    songs = songs.sortedBy { it.title }
+                )
+            }.sortedByDescending { it.songs.size }
+            canonicalWorksAdapter.submit(workList)
+            binding.tvCanonicalWorksTitle.text = if (workList.isNotEmpty()) {
+                getString(
+                    R.string.duplicate_canonical_works_title,
+                    workList.size,
+                    workList.sumOf { it.songs.size }
+                )
+            } else {
+                getString(R.string.duplicate_canonical_works_none)
+            }
+            binding.tvCanonicalWorksTitle.visibility = View.VISIBLE
+            binding.listCanonicalWorks.visibility = if (workList.isNotEmpty()) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
 
             if (result.cancelled) {
                 binding.tvStatus.text = getString(R.string.duplicate_cancelled)
@@ -289,6 +323,45 @@ private class DuplicateClusterAdapter :
             Reason.VERSION_VARIANT -> context.getString(R.string.dj_cluster_reason_version_variant)
             Reason.AUDIO_SIMILAR -> context.getString(R.string.dj_cluster_reason_audio_similar)
         }
+
+    class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val text1: TextView = view.findViewById(android.R.id.text1)
+        val text2: TextView = view.findViewById(android.R.id.text2)
+    }
+}
+
+/** Entrada de una obra canónica: trabajo + lista de canciones que le pertenecen. */
+private data class CanonicalWorkEntry(
+    val workId: TrackIdentity.CanonicalWorkId,
+    val songs: List<code.name.monkey.retromusic.model.Song>
+)
+
+/** Adaptador de obras canónicas: una fila por obra con título normalizado y cantidad de pistas. */
+private class CanonicalWorksAdapter :
+    RecyclerView.Adapter<CanonicalWorksAdapter.ViewHolder>() {
+
+    private val items = mutableListOf<CanonicalWorkEntry>()
+
+    fun submit(newItems: List<CanonicalWorkEntry>) {
+        items.clear()
+        items.addAll(newItems)
+        notifyDataSetChanged()
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+        val view = LayoutInflater.from(parent.context)
+            .inflate(android.R.layout.simple_list_item_2, parent, false)
+        return ViewHolder(view)
+    }
+
+    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        val entry = items[position]
+        val context = holder.itemView.context
+        holder.text1.text = entry.workId.normalizedTitle
+        holder.text2.text = "${context.getString(R.string.duplicate_canonical_tracks, entry.songs.size)} · ${entry.workId.normalizedArtist}"
+    }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val text1: TextView = view.findViewById(android.R.id.text1)
