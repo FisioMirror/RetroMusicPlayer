@@ -44,6 +44,8 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.core.parameter.parametersOf
+import code.name.monkey.retromusic.service.PlaybackOriginTag
+import code.name.monkey.retromusic.db.PlayEventEntity
 
 
 class PlaylistDetailsFragment : AbsMainActivityFragment(R.layout.fragment_playlist_detail_new) {
@@ -111,12 +113,14 @@ class PlaylistDetailsFragment : AbsMainActivityFragment(R.layout.fragment_playli
     private fun setupButtons() {
         binding.playButton.apply {
             setOnClickListener {
+                PlaybackOriginTag.mark(PlayEventEntity.ORIGIN_PLAYLIST)
                 MusicPlayerRemote.openQueue(playlistSongAdapter.dataSet, 0, true)
             }
             accentColor()
         }
         binding.shuffleButton.apply {
             setOnClickListener {
+                PlaybackOriginTag.mark(PlayEventEntity.ORIGIN_PLAYLIST)
                 MusicPlayerRemote.openAndShuffleQueue(playlistSongAdapter.dataSet, true)
             }
             elevatedAccentColor()

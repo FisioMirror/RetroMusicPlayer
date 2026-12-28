@@ -107,6 +107,7 @@ import code.name.monkey.retromusic.util.PreferenceUtil.playbackSpeed
 import code.name.monkey.retromusic.util.PreferenceUtil.registerOnSharedPreferenceChangedListener
 import code.name.monkey.retromusic.util.PreferenceUtil.unregisterOnSharedPreferenceChangedListener
 import code.name.monkey.retromusic.service.PlaybackOrigin
+import code.name.monkey.retromusic.service.PlaybackOriginTag
 import code.name.monkey.retromusic.service.VaultPlaybackOrigin
 import code.name.monkey.retromusic.service.vault.VaultPresentationPolicy
 import code.name.monkey.retromusic.service.vault.VaultSong
@@ -853,6 +854,8 @@ class MusicService : MediaBrowserServiceCompat(),
         if (!playingQueue.isNullOrEmpty()
             && startPosition >= 0 && startPosition < playingQueue.size
         ) {
+            // D1/J2: consume la marca de origen (playlist/DJ) puesta justo antes de abrir la cola.
+            PlaybackOriginTag.onQueueOpened()
             // it is important to copy the playing queue here first as we might add/remove songs later
             originalPlayingQueue = ArrayList(playingQueue)
             this.playingQueue = ArrayList(originalPlayingQueue)
@@ -1278,6 +1281,9 @@ class MusicService : MediaBrowserServiceCompat(),
                     serviceScope.launch(IO) {
                         playEventRecorder.trackPaused(songProgressMillis.toLong())
                     }
+                } else if (isPlaying) {
+                    // D1/J2: la pausa ya no cierra el evento; al reanudar se sigue contando.
+                    serviceScope.launch(IO) { playEventRecorder.trackResumed() }
                 }
                 songPlayCountHelper.notifyPlayStateChanged(isPlaying)
                 playingNotification?.setPlaying(isPlaying)
@@ -1306,6 +1312,7 @@ class MusicService : MediaBrowserServiceCompat(),
                 }
                 savePosition()
                 savePositionInTrack()
+                val playingAtStart = isPlaying
                 serviceScope.launch(IO) {
                     val currentSong = currentSong
                     if (!currentSong.isVaultContent()) {
@@ -1318,7 +1325,7 @@ class MusicService : MediaBrowserServiceCompat(),
                     songPlayCountHelper.notifySongChanged(currentSong)
                     storage.saveSong(currentSong)
                     // Ya estamos en IO (launch exterior): registramos el inicio sin anidar.
-                    playEventRecorder.trackStarted(currentSong)
+                    playEventRecorder.trackStarted(currentSong, playingAtStart)
                 }
             }
 

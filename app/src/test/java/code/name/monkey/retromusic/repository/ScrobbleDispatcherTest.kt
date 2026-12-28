@@ -393,6 +393,8 @@ class ScrobbleDispatcherTest {
 
         override suspend fun insert(event: PlayEventEntity): Long = 1L
 
+        override suspend fun update(event: PlayEventEntity) = Unit
+
         override suspend fun getEvents(
             from: Long,
             to: Long,

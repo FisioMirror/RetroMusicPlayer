@@ -28,7 +28,7 @@ import androidx.room.RoomDatabase
         DjAudioFeaturesEntity::class,
         DjIntroOutroMarkerEntity::class
     ],
-    version = 29,
+    version = 30,
     exportSchema = false
 )
 abstract class RetroDatabase : RoomDatabase() {

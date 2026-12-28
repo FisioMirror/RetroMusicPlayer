@@ -31,6 +31,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
+import code.name.monkey.retromusic.service.PlaybackOriginTag
+import code.name.monkey.retromusic.db.PlayEventEntity
 
 object PlaylistMenuHelper : KoinComponent {
 
@@ -41,6 +43,7 @@ object PlaylistMenuHelper : KoinComponent {
     ): Boolean {
         when (item.itemId) {
             R.id.action_play -> {
+                PlaybackOriginTag.mark(PlayEventEntity.ORIGIN_PLAYLIST)
                 MusicPlayerRemote.openQueue(playlistWithSongs.songs.toSongs(), 0, true)
                 return true
             }

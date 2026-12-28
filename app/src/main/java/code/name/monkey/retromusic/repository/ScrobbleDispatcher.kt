@@ -85,6 +85,9 @@ class ScrobbleDispatcher(
         /** Solape del ingest por DAO: cubre pistas que empezaron hace rato y terminaron ahora. */
         const val INGEST_OVERLAP_MS = 6L * 60 * 60 * 1000
 
+        /** D1/J2 — tras este tiempo un evento con checkpoint abierto se considera cerrado. */
+        const val STALE_OPEN_MS = 3L * 60 * 60 * 1000
+
         const val LB_BATCH = 25
         const val LF_BATCH = 25
 
@@ -144,7 +147,11 @@ class ScrobbleDispatcher(
             val events = playEventDao.getEvents(from, now, includeVault = true)
             var enqueuedAny = false
             // Orden cronológico ascendente: Last.fm pide enviar scrobbles en orden.
-            events.sortedBy { it.startedAt }.forEach { event ->
+            // D1/J2: desde v30 una pausa deja un checkpoint abierto (ended_at = 0). No se
+            // evalúa hasta que cierre: si no, quedaría «procesado» con la escucha parcial.
+            // Un evento abierto hace más de STALE_OPEN_MS se toma como cerrado (proceso muerto).
+            events.filter { it.endedAt > 0L || now - it.startedAt > STALE_OPEN_MS }
+                .sortedBy { it.startedAt }.forEach { event ->
                 if (ingestEvent(event)) enqueuedAny = true
             }
             queue.setWatermark(now)

@@ -33,6 +33,8 @@ import com.h6ah4i.android.widget.advrecyclerview.draggable.ItemDraggableRange
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
+import code.name.monkey.retromusic.service.PlaybackOriginTag
+import code.name.monkey.retromusic.db.PlayEventEntity
 
 class OrderablePlaylistSongAdapter(
     private val playlistId: Long,
@@ -107,6 +109,7 @@ class OrderablePlaylistSongAdapter(
                 super.onClick(v)
             } else {
                 val position = fullDataSet.indexOf(dataSet.get(layoutPosition))
+                PlaybackOriginTag.mark(PlayEventEntity.ORIGIN_PLAYLIST)
                 MusicPlayerRemote.openQueueKeepShuffleMode(fullDataSet, position, true)
             }
         }

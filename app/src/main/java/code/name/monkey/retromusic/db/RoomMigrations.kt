@@ -158,3 +158,28 @@ val MIGRATION_28_29 = object : Migration(28, 29) {
         )
     }
 }
+
+/**
+ * D1/J1/J2 + DJ-A2 (salto único 29→30, dueño: Lovable-Stats).
+ *
+ * - `play_events.origin`: origen explícito de la reproducción (`manual`, `playlist`, `dj`, `poc`).
+ *   Las filas viejas quedan como `unknown` porque no hay forma honesta de reconstruirlo.
+ * - `play_events.pause_count`: cuántas veces se pausó la pista dentro del mismo evento.
+ * - `dj_audio_features.analyzer_version`: versión del analizador DSP que produjo la fila; 0 = legado
+ *   (permite al agente DJ reanalizar solo lo viejo en DJ-A2).
+ *
+ * Solo `ALTER TABLE ADD COLUMN`: no se pierde ni se reescribe ningún dato (Regla 9).
+ */
+val MIGRATION_29_30 = object : Migration(29, 30) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            "ALTER TABLE `play_events` ADD COLUMN `origin` TEXT NOT NULL DEFAULT 'unknown'"
+        )
+        database.execSQL(
+            "ALTER TABLE `play_events` ADD COLUMN `pause_count` INTEGER NOT NULL DEFAULT 0"
+        )
+        database.execSQL(
+            "ALTER TABLE `dj_audio_features` ADD COLUMN `analyzer_version` INTEGER NOT NULL DEFAULT 0"
+        )
+    }
+}
