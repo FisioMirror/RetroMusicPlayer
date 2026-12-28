@@ -84,45 +84,43 @@ interface LlmEngine {
      */
     suspend fun close()
 
-    companion object {
-        /** Motor mock para tests: devuelve respuestas predeterminadas. */
-        class MockEngine(
-            override val engineName: String = "MockEngine",
-            private val responses: Map<String, String> = emptyMap(),
-            private val defaultResponse: String = "Mock response"
-        ) : LlmEngine {
-            override var state: State = State.IDLE
-                private set
+    /** Motor mock para tests: devuelve respuestas predeterminadas. */
+    class MockEngine(
+        override val engineName: String = "MockEngine",
+        private val responses: Map<String, String> = emptyMap(),
+        private val defaultResponse: String = "Mock response"
+    ) : LlmEngine {
+        override var state: State = State.IDLE
+            private set
 
-            override suspend fun initialize(): Boolean {
-                state = State.READY
-                return true
-            }
+        override suspend fun initialize(): Boolean {
+            state = State.READY
+            return true
+        }
 
-            override suspend fun generate(
-                prompt: String,
-                config: GenerationConfig
-            ): GenerationResult {
-                state = State.BUSY
-                val response = responses.entries.firstOrNull { prompt.contains(it.key) }?.value
-                    ?: defaultResponse
-                state = State.READY
-                return GenerationResult(
-                    text = response,
-                    finishReason = FinishReason.COMPLETED,
-                    tokensUsed = response.split(" ").size,
-                    latencyMs = 10L
-                )
-            }
+        override suspend fun generate(
+            prompt: String,
+            config: GenerationConfig
+        ): GenerationResult {
+            state = State.BUSY
+            val response = responses.entries.firstOrNull { prompt.contains(it.key) }?.value
+                ?: defaultResponse
+            state = State.READY
+            return GenerationResult(
+                text = response,
+                finishReason = FinishReason.COMPLETED,
+                tokensUsed = response.split(" ").size,
+                latencyMs = 10L
+            )
+        }
 
-            override suspend fun generateJson(
-                prompt: String,
-                config: GenerationConfig
-            ): String? = generate(prompt, config).text
+        override suspend fun generateJson(
+            prompt: String,
+            config: GenerationConfig
+        ): String? = generate(prompt, config).text
 
-            override suspend fun close() {
-                state = State.CLOSED
-            }
+        override suspend fun close() {
+            state = State.CLOSED
         }
     }
 }
