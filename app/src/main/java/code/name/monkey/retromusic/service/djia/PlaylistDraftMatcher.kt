@@ -14,6 +14,7 @@ data class PlaylistDraftSongCandidate(
 
 object PlaylistDraftMatcher {
     const val DEFAULT_THRESHOLD = 85f
+    const val AMBIGUITY_MARGIN = 5f
 
     fun match(
         draft: PlaylistDraft,
@@ -37,10 +38,13 @@ object PlaylistDraftMatcher {
                         .thenBy { it.first.songId }
                 )
                 val best = ranked.firstOrNull()
+                val second = ranked.getOrNull(1)
                 val status = when {
                     best == null -> PlaylistDraftStatus.UNMATCHED
-                    best.second >= validThreshold -> PlaylistDraftStatus.MATCHED
-                    else -> PlaylistDraftStatus.NEEDS_REVIEW
+                    best.second < validThreshold -> PlaylistDraftStatus.NEEDS_REVIEW
+                    second != null && second.second >= best.second - AMBIGUITY_MARGIN ->
+                        PlaylistDraftStatus.NEEDS_REVIEW
+                    else -> PlaylistDraftStatus.MATCHED
                 }
                 track.copy(
                     status = status,

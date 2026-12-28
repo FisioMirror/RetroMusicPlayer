@@ -62,6 +62,19 @@ class PlaylistDraftMatcherTest {
     }
 
     @Test
+    fun coincidenciaAmbiguaRequiereRevision() {
+        val draft = PlaylistDraftParser.parse("Artista - Canción")
+        val candidates = listOf(
+            PlaylistDraftSongCandidate(1L, "Canción", "Artista", durationSeconds = 180),
+            PlaylistDraftSongCandidate(2L, "Canción", "Artista", durationSeconds = 180)
+        )
+
+        val track = PlaylistDraftMatcher.match(draft, candidates).tracks.single()
+
+        assertEquals(PlaylistDraftStatus.NEEDS_REVIEW, track.status)
+    }
+
+    @Test
     fun preservaConfirmadasYExcluidasAlRecalcular() {
         val draft = PlaylistDraftParser.parse("A - Uno\nB - Dos\nC - Tres")
         val confirmed = draft.copy(

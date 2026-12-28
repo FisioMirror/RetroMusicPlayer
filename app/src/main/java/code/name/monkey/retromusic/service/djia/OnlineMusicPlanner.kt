@@ -143,36 +143,43 @@ data class TransferItem(
 
 object PlaylistTransferPlanner {
     const val DEFAULT_THRESHOLD = 85f
+    const val AMBIGUITY_MARGIN = 5f
 
     fun plan(
         tracks: List<TransferTrack>,
         candidatesByIndex: Map<Int, List<TransferMatch>>,
         threshold: Float = DEFAULT_THRESHOLD
-    ): List<TransferItem> = tracks.mapIndexed { index, track ->
-        val ranked = candidatesByIndex[index].orEmpty().map { match ->
-            val artistScore = MusicTextSimilarity.artistScore(track.artist, match.artist)
-            val titleScore = MusicTextSimilarity.titleScore(track.title, match.title)
-            val durationScore = MusicTextSimilarity.durationScore(
-                track.durationSeconds,
-                match.durationSeconds
+    ): List<TransferItem> {
+        val validThreshold = threshold.coerceIn(0f, 100f)
+        return tracks.mapIndexed { index, track ->
+            val ranked = candidatesByIndex[index].orEmpty().map { match ->
+                val artistScore = MusicTextSimilarity.artistScore(track.artist, match.artist)
+                val titleScore = MusicTextSimilarity.titleScore(track.title, match.title)
+                val durationScore = MusicTextSimilarity.durationScore(
+                    track.durationSeconds,
+                    match.durationSeconds
+                )
+                val score = (artistScore * 0.50f + titleScore * 0.35f + durationScore * 0.15f) * 100f
+                match to score.coerceIn(0f, 100f)
+            }.sortedWith(
+                compareByDescending<Pair<TransferMatch, Float>> { it.second }
+                    .thenBy { it.first.providerId }
             )
-            val score = (artistScore * 0.50f + titleScore * 0.35f + durationScore * 0.15f) * 100f
-            match to score.coerceIn(0f, 100f)
-        }.sortedWith(
-            compareByDescending<Pair<TransferMatch, Float>> { it.second }
-                .thenBy { it.first.providerId }
-        )
-        val best = ranked.firstOrNull()
-        val status = when {
-            best == null -> TransferStatus.UNMATCHED
-            best.second >= threshold -> TransferStatus.MATCHED
-            else -> TransferStatus.NEEDS_REVIEW
+            val best = ranked.firstOrNull()
+            val second = ranked.getOrNull(1)
+            val status = when {
+                best == null -> TransferStatus.UNMATCHED
+                best.second < validThreshold -> TransferStatus.NEEDS_REVIEW
+                second != null && second.second >= best.second - AMBIGUITY_MARGIN ->
+                    TransferStatus.NEEDS_REVIEW
+                else -> TransferStatus.MATCHED
+            }
+            TransferItem(
+                source = track,
+                match = best?.first,
+                score = best?.second ?: 0f,
+                status = status
+            )
         }
-        TransferItem(
-            source = track,
-            match = best?.first,
-            score = best?.second ?: 0f,
-            status = status
-        )
     }
 }

@@ -106,6 +106,20 @@ class OnlineMusicPlannerTest {
         assertEquals(0f, item.score, 0f)
     }
 
+    @Test
+    fun transferenciaAmbiguaRequiereRevision() {
+        val source = TransferTrack("Canción", "Artista", durationSeconds = 180)
+        val first = TransferMatch("Deezer", "1", "Canción", "Artista", durationSeconds = 180)
+        val second = TransferMatch("Deezer", "2", "Canción", "Artista", durationSeconds = 180)
+
+        val item = PlaylistTransferPlanner.plan(
+            listOf(source),
+            mapOf(0 to listOf(first, second))
+        ).single()
+
+        assertEquals(TransferStatus.NEEDS_REVIEW, item.status)
+    }
+
     private fun candidate(
         title: String,
         artist: String,
