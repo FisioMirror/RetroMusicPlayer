@@ -91,7 +91,8 @@ class PlayerAlbumCoverFragment : AbsMusicServiceFragment(R.layout.fragment_playe
 
     private fun updateLyrics() {
         val song = MusicPlayerRemote.currentSong
-        if (song.isVaultContent()) {
+        val ctx = context
+        if (ctx == null || song.isVaultContent(ctx)) {
             binding.lyricsView.reset()
             binding.lyricsView.setLabel(getString(R.string.lyrics_vault_blocked))
             return

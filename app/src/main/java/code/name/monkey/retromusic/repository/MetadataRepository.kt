@@ -28,7 +28,6 @@ import code.name.monkey.retromusic.network.MbSearchRecord
 import code.name.monkey.retromusic.network.MusicBrainzSearchService
 import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.network.OnlineTrackCandidate
-import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.TitleCleaner
@@ -58,11 +57,7 @@ data class TrackMetadata(
 internal fun isVaultMetadataSong(context: android.content.Context?, song: Song): Boolean {
     if (song.isVaultContent()) return true
     val ctx = context ?: return true
-    return try {
-        VaultCryptoStore.isVaultPath(ctx, song.data)
-    } catch (_: Exception) {
-        true
-    }
+    return song.isVaultContent(ctx)
 }
 
 /**

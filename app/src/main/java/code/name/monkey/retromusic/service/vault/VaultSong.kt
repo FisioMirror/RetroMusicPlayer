@@ -80,6 +80,15 @@ class VaultSong(
 
 fun Song.isVaultContent(): Boolean = this is VaultSong || VaultSong.isVaultId(id)
 
+fun Song.isVaultContent(context: Context): Boolean {
+    if (isVaultContent()) return true
+    return try {
+        VaultCryptoStore.isVaultPath(context, data)
+    } catch (_: Exception) {
+        true
+    }
+}
+
 fun Song.forExternalPresentation(context: Context): Song {
     val allowRealMetadata = VaultPresentationPolicy.allowRealMetadata(
         isVault = isVaultContent(),

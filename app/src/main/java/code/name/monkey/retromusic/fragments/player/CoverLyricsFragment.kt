@@ -100,7 +100,8 @@ class CoverLyricsFragment : AbsMusicServiceFragment(R.layout.fragment_cover_lyri
     private fun updateLyrics() {
         lyrics = null
         val song = MusicPlayerRemote.currentSong
-        if (song.isVaultContent()) {
+        val ctx = context
+        if (ctx == null || song.isVaultContent(ctx)) {
             if (_binding != null) hideLyricsLayout()
             return
         }

@@ -9,6 +9,7 @@ import code.name.monkey.retromusic.service.djia.updateSong
 import code.name.monkey.retromusic.util.LyricUtil
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -19,6 +20,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlinx.coroutines.runBlocking
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = Application::class)
@@ -110,12 +112,42 @@ class VaultSongPresentationTest {
     }
 
     @Test
+    fun pathBasedVaultDetectionProtectsPlainSong() {
+        val path = File(context.filesDir, "vault/private.mp3").absolutePath
+
+        assertTrue(plainSong(path).isVaultContent(context))
+    }
+
+    @Test
+    fun pathBasedVaultDetectionAllowsPublicSong() {
+        val path = File(context.filesDir, "public.mp3").absolutePath
+
+        assertFalse(plainSong(path).isVaultContent(context))
+    }
+
+    @Test
     fun healthAnalyzerSkipsVaultSongs() = runBlocking {
         val report = LibraryHealthAnalyzer.analyzeLibrary(context, listOf(vaultSong()))
 
         assertEquals(0, report.totalSongs)
         assertTrue(report.issues.isEmpty())
     }
+
+    private fun plainSong(path: String) = Song(
+        id = 1,
+        title = "Title",
+        trackNumber = 1,
+        year = 2024,
+        duration = 1000,
+        data = path,
+        dateModified = 1,
+        albumId = 1,
+        albumName = "Album",
+        artistId = 1,
+        artistName = "Artist",
+        composer = "",
+        albumArtist = ""
+    )
 
     private fun vaultSong() = VaultSong(
         vaultItemId = 7,

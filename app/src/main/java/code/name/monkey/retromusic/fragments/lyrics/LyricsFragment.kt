@@ -45,7 +45,6 @@ import code.name.monkey.retromusic.lyrics.LrcView
 import code.name.monkey.retromusic.lyrics.provider.LyricsOrchestrator
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.model.Song
-import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.FileUtils
 import code.name.monkey.retromusic.util.LyricUtil
@@ -176,11 +175,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     private fun isVaultSong(song: Song): Boolean {
         if (song.isVaultContent()) return true
         val ctx = context ?: return true
-        return try {
-            VaultCryptoStore.isVaultPath(ctx, song.data)
-        } catch (_: Exception) {
-            true
-        }
+        return song.isVaultContent(ctx)
     }
 
     private fun showVaultLyricsBlocked() {
