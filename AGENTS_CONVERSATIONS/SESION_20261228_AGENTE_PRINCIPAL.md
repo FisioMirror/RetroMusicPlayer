@@ -1,0 +1,58 @@
+# SESIÓN DE TRABAJO — 28-dic-2026 (Agente Principal)
+
+**Agente:** Agente Principal  
+**Rama:** `vibe/dj-features-0cc467`  
+**Repositorio:** `FisioMirror/RetroMusicPlayer-build` (espejo CI) — commit verde `61911a3`
+
+---
+
+## 1. RESULTADO GLOBAL
+
+✅ **CI en verde** — run `52296275775` (commit `61911a3`, 28-dic 12:43 UTC):
+- `assembleNormalDebug` OK (4m 52s)
+- `assembleFdroidDebug` OK (1m 17s)
+- `testNormalDebugUnitTest` OK (**1043 tests, 0 fallas, 0 errores, 0 skipped**)
+- Artifacts: `retro-debug-apk` (101.9 MB, id `18052005221`) y `unit-test-reports` (id `18049009700`)
+
+Con esto quedan verificadas en CI las tareas T2–T17 de Vibe Agent (compilación + tests puros). La única validación que falta para todas es la prueba en dispositivo (T10), que por orden del usuario se hace al final.
+
+## 2. SECUENCIA DE FIXES DE CI (Agente Principal)
+
+| Commit | Qué arregló |
+|--------|-------------|
+| `da94cd0` | `AudioHeaderValidator`: sin `@RequiresApi`; usa `ContentResolver.openFileDescriptor` + `MediaExtractor.setDataSource(FileDescriptor)` para `content://` y `setDataSource(String)` para `file://` (API 1+, minSdk 24). |
+| `d5f3660` | Escapes en regex de `DjFreeTextParser`. |
+| `5315e49` | Compilación de tests: `assertNotNull` faltante e import/companion (`ReleaseGroupSelectorTest`, `YouTubeInputParserTest`). |
+| `11ea1a1` | `HealthFlags`: `sumOf` → `fold(0)`; `PipelineEventBus`: import `filter`. |
+| `37e9f93` | `LlmEngine.MockEngine` movido a clase anidada directa de la interfaz (no en companion). |
+| `38e8ca6` | **Cuelgue de 40 min** (`PipelineEventBusTest` publicaba antes de suscribirse a `MutableSharedFlow(replay=0)` → `.first()` esperaba para siempre): ahora los tests se suscriben antes con `async(start = CoroutineStart.UNDISPATCHED)` + `withTimeout(5_000)`. **Bug real** en `LrcOffsetAdjuster.shiftLineTimestamps`: re-desplazaba el timestamp recién consumido (ahora consume el prefijo con `shiftedPrefix` + `rest.substring`). Workflow: paso de tests con `timeout-minutes: 12` y artifact `unit-test-reports` ampliado con `reports/tests/**` + `test-results/**`. |
+| `61911a3` | **5 fallas unitarias restantes de Vibe**: `TrackIdentity` (typo `" acoustico"` → `" acustico"`); `ReleaseGroupSelector` (mismo typo + `stripEditionSuffix` ahora quita sufijos de edición entre paréntesis/corchetes, p. ej. `Song (Remastered)`, `Song [Live]`); `DjFreeTextParser` (variantes femeninas `tranquila`, `relajada`, `energética/enérgica`, `acústica`, `intensa`, `melancólica`... y normalización de labels sin acentos al comparar). |
+
+Diagnóstico previo del cuelgue: `PipelineEventBus` se mantiene con `MutableSharedFlow(replay=0, extraBufferCapacity=64)` (semántica correcta); el problema era el orden del test.
+
+## 3. POC YOUTUBE (N2/N4/Y1) — AISLADO POR FLAVOR
+
+- Flavor `normal`: YouTube + NewPipe Extractor v0.27.1 (`normalImplementation` JitPack, `YouTubeExtractorInfo.VERSION = "0.27.1"` sincronizada con `app/build.gradle.kts`).
+- Flavor `fdroid`: **sin código ni dependencia de YouTube** (hooks `isYouTubeDownloadAvailable()`/`launchYouTubeDownload()` no-op en `extensions.kt`, stubs en `app/src/fdroid/res/values/donottranslate.xml`).
+- Flujo: `YouTubeDownloadActivity` (búsqueda por texto o enlace `watch?v=`, `youtu.be`, `/shorts/`, `/embed/`, `/live/`, `music.youtube.com`; recibe `ACTION_SEND`) → `YouTubeInputParser` → cola secuencial con `YouTubeDownloadService` (foreground `dataSync`, notificación de progreso) → descarga `.part` → `YouTubeLibraryScanner` publica en MediaStore/biblioteca → post-procesado con metadatos + portada + letra (LRCLIB).
+- Reintentos con backoff; 403/PoToken no se reintentan. Calidades best/high/medium/low/opus. Opt-in en Ajustes › Avanzado (`youtubeDownloadEnabled`). Strings propios en `strings_youtube.xml`.
+- Tests JVM puros en `app/src/testNormal` (53 tests, 0 fallas): `YouTubeInputParserTest` (20), `YouTubeFileNamesTest` (15), `YouTubeRetryPolicyTest` (18).
+- Motor real: NewPipe. `yt-dlp`/`ffmpeg` reales ausentes en assets (solo README).
+- **Pendiente:** validación en dispositivo dentro de T10.
+
+## 4. DOCUMENTACIÓN ACTUALIZADA
+
+- `docs/IMPLEMENTATION_MAP.md`: nueva sección **Y. YouTube (POC opt-in, aislado por flavor)**.
+- `docs/AUDIT_FEATURES.md`: sección 11 actualizada (Y1 pasa a 🚧 con POC nuevo, pendiente dispositivo).
+- `AGENTS_COORD.md`: fecha 28-dic, T2/T3/T4/T11–T17 en estado "CI verde — pendiente dispositivo", bloque CI verde con causa del cuelgue y lista de fixes, sección 3 actualizada, footer actualizado.
+- `AGENTS_CLAIMS.md`: claims vigentes anotados con "(CI verde run 52296275775; pendiente dispositivo)" sin liberar archivos.
+- Este archivo.
+
+## 5. PENDIENTES PARA CERRAR ANTES DE T10 (orden del usuario)
+
+- Revisar `PENDIENTES_100.md` / inventario y cerrar lo que reste de implementación/UI y no dependa de tokens externos (p. ej. wiring UI de `SmartMixPlaylistBuilder`, acciones D5b, pestañas B2/B5 si aplica).
+- Bloqueos externos documentados: AudD, AcoustID user key, Fanart.tv/TheAudioDB, NVIDIA, OAuth streaming/transferencia (N15/N16/N18), TTS neuronal, `fpcalc` por ABI.
+
+## 6. PRÓXIMO PASO
+
+T10 — Validación en dispositivo (Poco X4 Pro, `127.0.0.1:39689`, paquete `code.name.monkey.retromusic.debug`, PIN baúl `0000`), con el APK del artifact `18052005221`, una vez cerrados los pendientes de implementación.

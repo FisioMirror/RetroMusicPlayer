@@ -1,6 +1,6 @@
 # COORDINACIÓN DE AGENTES — RetroMusicPlayer + TagFlow
 
-**Fecha:** 27-dic-2026  
+**Fecha:** 28-dic-2026  
 **Propósito:** Tablero compartido para que múltiples agentes/subagentes trabajen en paralelo sin pisarse entre sí.  
 **Regla de oro:** Cada agente declara qué está haciendo, qué necesita y qué terminó. Antes de tocar un archivo, verificar que ningún otro agente lo esté editando.
 
@@ -17,21 +17,23 @@
 | 9 | CrossFadePlayer.ambientVolumeFactor en setVolume() | ✅ Completo | Agente principal | — | CrossFadePlayer.kt |
 | 1(extra) | ImportAssistant + tests | ✅ Completo | Agente principal | — | service/staging/ImportAssistant.kt + test |
 | 2(extra) | ImportAssistantDialogFragment + layouts + strings | ✅ Completo | Agente principal | — | fragments/stats/, res/layout/, res/values/strings.xml |
-| T2 | Hoja de importación UI completa | 🚧 En curso | Vibe Agent | CI/dispositivo | Implementado: `ImportAssistantDialogFragment`, `VaultPickerFragment`, `ImportAssistant.kt`, `StagingAssetDraft.kt`, `LibraryImportRepository.kt`. Pendiente: build, tests y prueba en dispositivo. No se declara completo sin evidencia de CI. |
-| T3 | Detección de duplicados previo en hoja de importación | 🚧 En curso | Vibe Agent | CI/dispositivo | Implementado: SHA-256 por streaming, duplicados del baúl/lote/MediaStore, validación de cabecera. Pendiente: validar con archivos reales y permisos MediaStore en dispositivo. |
-| T4 | Elección de destino (vault vs biblioteca) | 🚧 En curso | Vibe Agent | CI/dispositivo | Implementado: radio baúl/biblioteca; baúl usa `VaultRepository.addToVault(deleteOriginal=false)`, biblioteca usa `LibraryImportRepository` (MediaStore Q+ o copia + MediaScanner pre-Q). Originales se conservan. **Coordina con Agente Principal (dueño de `VaultRepository`)** antes de tocar `VaultRepository.kt`. |
+| T2 | Hoja de importación UI completa | 🧪 CI verde — pendiente dispositivo | Vibe Agent | dispositivo (T10) | Implementado: `ImportAssistantDialogFragment`, `VaultPickerFragment`, `ImportAssistant.kt`, `StagingAssetDraft.kt`, `LibraryImportRepository.kt`. CI verde run `52296275775` (commit `61911a3`, 1043 tests 0 fallas, build normal+fdroid). Falta prueba en dispositivo. |
+| T3 | Detección de duplicados previo en hoja de importación | 🧪 CI verde — pendiente dispositivo | Vibe Agent | dispositivo (T10) | Implementado: SHA-256 por streaming, duplicados del baúl/lote/MediaStore, validación de cabecera. CI verde run `52296275775`. Pendiente: validar con archivos reales y permisos MediaStore en dispositivo. |
+| T4 | Elección de destino (vault vs biblioteca) | 🧪 CI verde — pendiente dispositivo | Vibe Agent | dispositivo (T10) | Implementado: radio baúl/biblioteca; baúl usa `VaultRepository.addToVault(deleteOriginal=false)`, biblioteca usa `LibraryImportRepository` (MediaStore Q+ o copia + MediaScanner pre-Q). Originales se conservan. CI verde run `52296275775`. **Coordina con Agente Principal (dueño de `VaultRepository`)** antes de tocar `VaultRepository.kt`. |
 | T10 | Validar en dispositivo (Poco X4 Pro) | ⏳ Pendiente | — | CI verde + dispositivo | ADB en `127.0.0.1:39689`, Android 13, paquete debug `code.name.monkey.retromusic.debug`, PIN baúl `0000`. Probar: A8, F3, F4, F6, Fase 2 (E1, A2, N3, DJ-A1, DJ-A4), POC YouTube (opt-in on/off, búsqueda, ACTION_SEND, cola 2 descargas, `.part`→MediaStore, reintentos, POST_NOTIFICATIONS, APK fdroid sin YouTube). |
-| T11 | Recomendaciones online, identificación y planner de transferencia | 🚧 En curso | Vibe Agent | CI/dispositivo; token AudD; OAuth para streaming/cuentas | Implementado: `RecommendationsActivity`, `OnlineMusicPlanner`, `CoverArtService` (providerId), `IdentifyRepository` (fallback Deezer/iTunes), `MetadataRepository` (overloads por Song que bloquean baúl). Detalle: `AGENTS_CONVERSATIONS/SESION_20261227_VIBE_ONLINE.md`. N15/N16 bloqueados por proveedor, documentación oficial, OAuth y autorización explícita. |
-| T12 | Parser, draft, diff, UI y matching de playlists desde texto/CSV/JSON | 🚧 En curso | Vibe Agent | CI/dispositivo; OAuth escritura remota | Implementado: `PlaylistDraft`, `PlaylistDraftTrack`, `PlaylistDraftParser`, `PlaylistDraftMatcher`, `PlaylistDraftImportActivity`, `PlaylistDraftLibraryAdapter` (excluye baúl). Tests puros agregados. Detalle: `docs/research/12-texto-a-playlist.md`. UI de revisión y adaptador de biblioteca pendientes. |
-| T13 | Fallback online local y privacidad de baúl en superficies externas | 🚧 En curso | Vibe Agent | Caché/logs de terceros y tests de fuga en dispositivo | Implementado: `VaultPresentationPolicy`, `DjAssistantPolicy`, guards `Song.isVaultContent()`/`forExternalPresentation()` en `LyricsFragment`, `CoverLyricsFragment`, `PlayerAlbumCoverFragment`, `LyricUtil`, `LyricsOrchestrator`, `RetroGlideExtension`, `MetadataRepository` overloads. Detalle: `docs/research/13-privacidad-superficies.md`. N12 parcial (pendiente auditoría cachés/logs terceros y tests de fuga en dispositivo). |
-| T14 | Verificación masiva de cambios de Vibe | 🚧 En curso | Vibe Agent | Java/Android SDK y CI | Chequeos estáticos locales pasaron (579/582/583 XML, `git diff --check`, delimitadores Kotlin). Regresiones agregadas para TaskCenter, IdentifyRepository, MetadataRepository, LyricsOrchestrator, DjAssistantPolicy, VaultSongPresentationTest. Build/JUnit/CI/dispositivo pendientes. No reintentar dispatch Actions (HTTP 403). |
-| T15 | Deduplicar playlists y abrir artista desde el reproductor | 🚧 En curso | Vibe Agent | CI/dispositivo | Implementado: `PlaylistSongsLoader` mapeo compartido de cursores, `PlaylistRepository` lo reutiliza, `ArtistRepository.artist(String)`, `trackArtistDetailsFragment`, pantallas card/blur/md3/material abren artista. **`CrossFadePlayer` reclamado por Lovable-DJ** — no tocar sin coordinar. Sin build/JUnit/CI/dispositivo todavía. |
-| T16 | Calidad y referencia de grupos de duplicados | 🚧 En curso | Vibe Agent | CI/dispositivo | Implementado: `DuplicateScanRepository` lee bitrate en IO, referencia persistida con confirmación, no borra ni mueve archivos. Tests puros agregados. Build/JUnit/CI/dispositivo pendientes. |
-| T17 | Reintentos de la cola de etiquetas pendientes | ✅ Implementado; verificación pendiente | Vibe Agent | CI/dispositivo | Implementado: `PendingTagQueueRepository` (duración, intentos, backoff 60s→30min), `PendingTagRetryPolicy`, `AudioIdentifyActivity` (reintentar búsqueda textual, filtro ±3s), tests puros. **Marcado `✅ Completo` en `AGENTS_CLAIMS.md`; necesita CI verde para verificar.** |
+| T11 | Recomendaciones online, identificación y planner de transferencia | 🧪 CI verde — pendiente dispositivo/tokens | Vibe Agent | dispositivo (T10); token AudD; OAuth para streaming/cuentas | Implementado: `RecommendationsActivity`, `OnlineMusicPlanner`, `CoverArtService` (providerId), `IdentifyRepository` (fallback Deezer/iTunes), `MetadataRepository` (overloads por Song que bloquean baúl). Detalle: `AGENTS_CONVERSATIONS/SESION_20261227_VIBE_ONLINE.md`. N15/N16 bloqueados por proveedor, documentación oficial, OAuth y autorización explícita. |
+| T12 | Parser, draft, diff, UI y matching de playlists desde texto/CSV/JSON | 🧪 CI verde — pendiente dispositivo/OAuth | Vibe Agent | dispositivo (T10); OAuth escritura remota | Implementado: `PlaylistDraft`, `PlaylistDraftTrack`, `PlaylistDraftParser`, `PlaylistDraftMatcher`, `PlaylistDraftImportActivity`, `PlaylistDraftLibraryAdapter` (excluye baúl). Tests puros agregados. Detalle: `docs/research/12-texto-a-playlist.md`. UI de revisión y adaptador de biblioteca pendientes. |
+| T13 | Fallback online local y privacidad de baúl en superficies externas | 🧪 CI verde — pendiente auditoría/dispositivo | Vibe Agent | Caché/logs de terceros y tests de fuga en dispositivo | Implementado: `VaultPresentationPolicy`, `DjAssistantPolicy`, guards `Song.isVaultContent()`/`forExternalPresentation()` en `LyricsFragment`, `CoverLyricsFragment`, `PlayerAlbumCoverFragment`, `LyricUtil`, `LyricsOrchestrator`, `RetroGlideExtension`, `MetadataRepository` overloads. Detalle: `docs/research/13-privacidad-superficies.md`. N12 parcial (pendiente auditoría cachés/logs terceros y tests de fuga en dispositivo). |
+| T14 | Verificación masiva de cambios de Vibe | 🧪 CI verde — pendiente dispositivo | Vibe Agent | dispositivo (T10) | Chequeos estáticos locales pasaron (579/582/583 XML, `git diff --check`, delimitadores Kotlin). Regresiones agregadas para TaskCenter, IdentifyRepository, MetadataRepository, LyricsOrchestrator, DjAssistantPolicy, VaultSongPresentationTest. **CI verde run `52296275775` (commit `61911a3`): build normal+fdroid OK, 1043 tests 0 fallas.** Falta dispositivo. |
+| T15 | Deduplicar playlists y abrir artista desde el reproductor | 🧪 CI verde — pendiente dispositivo | Vibe Agent | dispositivo (T10) | Implementado: `PlaylistSongsLoader` mapeo compartido de cursores, `PlaylistRepository` lo reutiliza, `ArtistRepository.artist(String)`, `trackArtistDetailsFragment`, pantallas card/blur/md3/material abren artista. **`CrossFadePlayer` es de Vibe DJ (mismo agente)** — coordinado por transferencia 04:40 UTC. CI verde run `52296275775`; falta dispositivo. |
+| T16 | Calidad y referencia de grupos de duplicados | 🧪 CI verde — pendiente dispositivo | Vibe Agent | dispositivo (T10) | Implementado: `DuplicateScanRepository` lee bitrate en IO, referencia persistida con confirmación, no borra ni mueve archivos. Tests puros incluidos en el CI verde run `52296275775`. Falta dispositivo. |
+| T17 | Reintentos de la cola de etiquetas pendientes | ✅ Verificado en CI — pendiente dispositivo | Vibe Agent | dispositivo (T10) | Implementado: `PendingTagQueueRepository` (duración, intentos, backoff 60s→30min), `PendingTagRetryPolicy`, `AudioIdentifyActivity` (reintentar búsqueda textual, filtro ±3s), tests puros. **CI verde run `52296275775` (1043 tests, 0 fallas) verifica la compilación y los tests puros; `AGENTS_CLAIMS.md` lo mantiene `✅ Completo`.** Falta prueba en dispositivo. |
 
-**Estado del CI:** Run `52230209539` (commit `5315e49`) — `in_progress` (runner atascado, `updated_at` sin cambios desde 05:16:20 UTC).  
-**Último commit verde:** `bed28eb` (Fase 1 completa: A8, F6, F3, F4, N13, I3).  
-**Commits del Agente Principal en esta sesión:** `0c3a7b5` (fix AudioHeaderValidator), `df14a32` (fix DjFreeTextParser escape), `01b599b` (fix test compilation) — todos sobre `vibe/dj-features-0cc467`.
+**Estado del CI:** ✅ **VERDE** — Run `52296275775` (commit `61911a3`, 28-dic 12:43 UTC): `assembleNormalDebug` OK, `assembleFdroidDebug` OK, `testNormalDebugUnitTest` OK (**1043 tests, 0 fallas**, incluidos los 53 tests de YouTube en `testNormal`). Artifacts: `retro-debug-apk` (101.9 MB, id `18052005221`) y `unit-test-reports` (id `18049009700`).  
+**Causa del cuelgue anterior (run `52234261559`):** `PipelineEventBusTest` publicaba antes de suscribirse a un `MutableSharedFlow(replay=0)` → `.first()` esperaba para siempre (40 min colgado); y `LrcOffsetAdjuster.shiftLineTimestamps` re-desplazaba el timestamp recién escrito (bucle). Corregido en `38e8ca6`, que además puso `timeout-minutes: 12` al paso de tests y sumó `test-results/**` a los reportes.  
+**Fixes de CI del Agente Principal (incluye fixes mínimos en archivos de Vibe para destrabar CI):** `da94cd0` (AudioHeaderValidator sin @RequiresApi), `d5f3660` (escape regex DjFreeTextParser), `5315e49` (compilación tests: assertNotNull + const val), `11ea1a1` (HealthFlags sumOf→fold; PipelineEventBus import filter), `37e9f93` (LlmEngine.MockEngine como clase anidada), `38e8ca6` (LrcOffsetAdjuster bucle; PipelineEventBusTest cuelgue; timeout workflow), `61911a3` (TrackIdentity typo `acustico`; ReleaseGroupSelector sufijos entre paréntesis; DjFreeTextParser variantes femeninas).
+**Último commit verde:** `61911a3` (28-dic 12:43 UTC, run `52296275775`, 0 fallas).  
+**Commits del Agente Principal en esta sesión:** todos sobre `vibe/dj-features-0cc467`: POC YouTube aislado por flavor + workflow + fixes de CI listados arriba.
 
 ---
 
@@ -52,24 +54,28 @@
 
 ### T2 — Hoja de importación UI
 - **Implementado:** `ImportAssistantDialogFragment` infla su binding en `onCreateDialog`, muestra borradores, selección, progreso y resultados; `VaultPickerFragment` abre el diálogo y recarga el baúl/biblioteca al confirmar.
-- **Pendiente:** build, tests y prueba en dispositivo; no se declara completo sin esa evidencia.
-- **Bloqueado por:** CI/dispositivo.
+- **Verificado en CI:** compila y es parte del build verde run `52296275775` (1043 tests, 0 fallas).
+- **Pendiente:** prueba en dispositivo (T10).
+- **Bloqueado por:** dispositivo (T10).
 
 ### T3 — Detección de duplicados previo
 - **Implementado:** SHA-256 por streaming, duplicados del baúl, del propio lote y de entradas de MediaStore con el mismo tamaño; los duplicados no son seleccionables.
-- **Pendiente:** validar con archivos reales y permisos de MediaStore en dispositivo.
-- **Bloqueado por:** CI/dispositivo.
+- **Verificado en CI:** tests puros incluidos en el run `52296275775` (0 fallas).
+- **Pendiente:** validar con archivos reales y permisos de MediaStore en dispositivo (T10).
+- **Bloqueado por:** dispositivo (T10).
 
 ### T4 — Elección de destino (vault vs biblioteca)
 - **Implementado:** radio baúl/biblioteca; baúl usa `VaultRepository.addToVault(deleteOriginal = false)` y biblioteca usa `LibraryImportRepository` (MediaStore Q+ o copia + MediaScanner pre-Q). No se borra el original.
-- **Pendiente:** build, tests y validación de ambos destinos en dispositivo.
-- **Bloqueado por:** CI/dispositivo.
+- **Verificado en CI:** build verde run `52296275775`.
+- **Pendiente:** validación de ambos destinos en dispositivo (T10).
+- **Bloqueado por:** dispositivo (T10).
 
 ### T10 — Validar en dispositivo
 - **Necesita:** ADB en `127.0.0.1:39689` (Poco X4 Pro, Android 13)
   - Probar A8 (restaurar original), F3 (editar metadatos), F4 (PIN/bloqueo), F6 (backup/export)
-  - Probar funciones de Fase 2 (E1 aviso doble scrobble, A2 descartes, N3 importación asistida, DJ-A1 crossfade, DJ-A4 silencios)
-- **Bloqueado por:** CI verde + dispositivo disponible
+  - Probar funciones de Fase 2 (E1 aviso doble scrobble, A2 descartes, N3 importación asistida, DJ-A1 crossfade, DJ-A4 silencios, C3 escena ambiente)
+  - Probar POC YouTube (opt-in, búsqueda, URL, ACTION_SEND, cola, `.part`→MediaStore, reintentos, POST_NOTIFICATIONS, APK fdroid sin YouTube)
+- **Bloqueado por:** resto de pendientes cerrados (orden del usuario) + dispositivo disponible
 
 ---
 
@@ -123,6 +129,7 @@
 
 ---
 
-**Última actualización:** 27-dic-2026  
-**Último commit en rama:** 1aa3320 (CONTEXTO.md)  
-**CI en progreso:** run 52157096063 (commit d7054de)
+**Última actualización:** 28-dic-2026  
+**Último commit en rama:** `61911a3` (fix 5 tests de Vibe) + documentación  
+**CI:** ✅ verde — run `52296275775` (commit `61911a3`): normal + fdroid + 1043 tests, 0 fallas.  
+**Artifacts del run verde:** `retro-debug-apk` (id `18052005221`, 101.9 MB), `unit-test-reports` (id `18049009700`).

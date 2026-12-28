@@ -158,6 +158,14 @@
 
 ---
 
+## Y. YouTube (POC opt-in, aislado por flavor)
+
+| ID | Función | Ruta viable (más eficiente) | Cómo exprimirla / completarla | Estado · Esfuerzo |
+|---|---|---|---|---|
+| Y1 | Descarga de música desde YouTube | NewPipe Extractor v0.27.1 (JitPack, sin API key) solo en flavor `normal`; `fdroid` sin código ni dependencia (hooks `isYouTubeDownloadAvailable()`/`launchYouTubeDownload()` no-op y stubs en `donottranslate.xml`) | POC aislado por flavor: `YouTubeDownloadActivity`, `YouTubeDownloadService` (foreground `dataSync`, notificación de progreso), `YouTubeSearch`, `YouTubeInputParser` (texto, `watch?v=`, `youtu.be`, `/shorts/`, `/embed/`, `/live/`, `music.youtube.com`), `YouTubeLibraryScanner` (`.part` → MediaStore/biblioteca), cola secuencial con reintentos y backoff (403/PoToken no se reintenta), calidades best/high/medium/low/opus, compartir por ACTION_SEND y opt-in en Ajustes › Avanzado (`youtubeDownloadEnabled`). El workflow `build-apk.yml` compila `normal` y `fdroid` y corre `testNormalDebugUnitTest` (tests JVM puros del parser, nombres y política de reintentos en `app/src/testNormal`). Motor real: NewPipe (yt-dlp/ffmpeg solo README). Pendiente: validación en dispositivo (T10) y permiso POST_NOTIFICATIONS | 🚧 · 🟡 |
+
+---
+
 ## J. DJ IA — ruta de implementación
 
 **Fuente de verdad de estado:** `FEATURE_INVENTORY.md` → «J. DJ IA». **Diseño completo y matrices A/B/C:** `docs/DJ_IA_PLAN.md`.
