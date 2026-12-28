@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_album_art">Portada del álbum</string>
+    <string name="accessibility_notification_icon">Icono de reproducción</string>
+    <string name="accessibility_close_notification">Cerrar notificación</string>
+</resources>

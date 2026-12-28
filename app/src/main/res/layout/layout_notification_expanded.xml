@@ -18,7 +18,8 @@
             android:layout_height="@dimen/notification_big_image_size"
             android:layout_alignParentEnd="true"
             android:scaleType="centerCrop"
-            tools:src="@tools:sample/avatars" />
+            tools:src="@tools:sample/avatars"
+            android:contentDescription="@string/accessibility_album_art" />
 
     </RelativeLayout>
 
@@ -45,7 +46,8 @@
                 android:layout_height="12dp"
                 android:layout_marginStart="16dp"
                 tools:src="@drawable/ic_notification"
-                tools:tint="@color/md_black_1000" />
+                tools:tint="@color/md_black_1000"
+                android:contentDescription="@string/accessibility_notification_icon" />
 
             <TextView
                 android:id="@+id/appName"
@@ -99,7 +101,8 @@
                 android:background="@drawable/notification_selector"
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_skip_previous"
-                tools:tint="?colorOnPrimary" />
+                tools:tint="?colorOnPrimary"
+                android:contentDescription="@string/action_previous" />
 
             <ImageButton
                 android:id="@+id/action_play_pause"
@@ -108,7 +111,8 @@
                 android:background="@drawable/notification_selector"
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_pause_white_48dp"
-                tools:tint="?colorOnPrimary" />
+                tools:tint="?colorOnPrimary"
+                android:contentDescription="@string/action_play_pause" />
 
             <ImageButton
                 android:id="@+id/action_next"
@@ -117,7 +121,8 @@
                 android:background="@drawable/notification_selector"
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_skip_next"
-                tools:tint="?colorOnPrimary" />
+                tools:tint="?colorOnPrimary"
+                android:contentDescription="@string/action_next" />
 
             <ImageButton
                 android:id="@+id/action_quit"
@@ -126,7 +131,8 @@
                 android:background="@drawable/notification_selector"
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_close"
-                tools:tint="?colorOnPrimary" />
+                tools:tint="?colorOnPrimary"
+                android:contentDescription="@string/accessibility_close_notification" />
         </LinearLayout>
     </LinearLayout>
 </RelativeLayout>
