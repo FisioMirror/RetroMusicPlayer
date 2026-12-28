@@ -10,6 +10,8 @@ import code.name.monkey.retromusic.helper.SortOrder.PlaylistSortOrder.Companion.
 import code.name.monkey.retromusic.helper.SortOrder.PlaylistSortOrder.Companion.PLAYLIST_SONG_COUNT_DESC
 import code.name.monkey.retromusic.helper.SortOrder.PlaylistSortOrder.Companion.PLAYLIST_Z_A
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.vault.VaultSong
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.PreferenceUtil
 import java.text.Collator
 
@@ -133,8 +135,11 @@ class RealRoomRepository(
     override suspend fun removeSongFromPlaylist(songEntity: SongEntity) =
         playlistDao.deleteSongFromPlaylist(songEntity.playlistCreatorId, songEntity.id)
 
-    override suspend fun upsertSongInHistory(currentSong: Song) =
+    override suspend fun upsertSongInHistory(currentSong: Song) {
+        // N12: las pistas del baúl nunca se escriben en el historial de la biblioteca.
+        if (currentSong.isVaultContent()) return
         historyDao.upsertSongInHistory(currentSong.toHistoryEntity(System.currentTimeMillis()))
+    }
 
     override fun observableHistorySongs(): LiveData<List<HistoryEntity>> =
         historyDao.observableHistorySongs()
@@ -149,8 +154,11 @@ class RealRoomRepository(
             playlistDao.playlist(favorite).first().playListId
         ) else emptyList()
 
-    override suspend fun upsertSongInPlayCount(playCountEntity: PlayCountEntity) =
+    override suspend fun upsertSongInPlayCount(playCountEntity: PlayCountEntity) {
+        // N12: ids sintéticos del baúl (VAULT_ID_BASE+) quedan fuera de los contadores.
+        if (VaultSong.isVaultId(playCountEntity.id)) return
         playCountDao.upsertSongInPlayCount(playCountEntity)
+    }
 
     override suspend fun deleteSongInPlayCount(playCountEntity: PlayCountEntity) =
         playCountDao.deleteSongInPlayCount(playCountEntity)

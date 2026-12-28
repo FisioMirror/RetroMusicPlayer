@@ -41,4 +41,23 @@ class VaultCryptoStorePathTest {
         assertFalse(VaultCryptoStore.isVaultPath(context, publicAudio.absolutePath))
         assertFalse(VaultCryptoStore.isVaultPath(context, null))
     }
+
+    @Test
+    fun clearPlaybackCacheRemovesStalePlaintextCopiesOnly() {
+        val dir = File(context.cacheDir, "vault-playback").apply { mkdirs() }
+        val staleCopy = File(dir, "vault-123.playback").apply { writeText("plaintext") }
+        val sibling = File(context.cacheDir, "unrelated.tmp").apply { writeText("keep") }
+        assertTrue(staleCopy.exists())
+
+        VaultCryptoStore.clearPlaybackCache(context)
+
+        assertFalse(staleCopy.exists())
+        assertTrue(sibling.exists())
+        assertTrue(dir.isDirectory)
+
+        // Llamar de nuevo sin directorio o vacío no debe fallar.
+        VaultCryptoStore.clearPlaybackCache(context)
+        dir.delete()
+        VaultCryptoStore.clearPlaybackCache(context)
+    }
 }

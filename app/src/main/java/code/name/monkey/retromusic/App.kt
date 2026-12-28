@@ -23,6 +23,11 @@ import code.name.monkey.retromusic.activities.ErrorActivity
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.appshortcuts.DynamicShortcutManager
 import code.name.monkey.retromusic.helper.WallpaperAccentManager
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 
@@ -30,9 +35,17 @@ class App : Application() {
 
     private val wallpaperAccentManager = WallpaperAccentManager(this)
 
+    /** Scope de tareas de limpieza del proceso (vive lo que vive la app). */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
         instance = this
+
+        // F2: las copias descifradas del baúl en cacheDir/vault-playback no deben sobrevivir
+        // al arranque del proceso (muerte previa, crash o una liberación fallida del player).
+        // Se borra antes de que cualquier reproductor/servicio cree copias nuevas.
+        appScope.launch { VaultCryptoStore.clearPlaybackCache(this@App) }
 
         startKoin {
             androidContext(this@App)

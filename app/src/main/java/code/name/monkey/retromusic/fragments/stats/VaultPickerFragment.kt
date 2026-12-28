@@ -50,6 +50,7 @@ import code.name.monkey.retromusic.service.djia.DjSurface
 import code.name.monkey.retromusic.service.vault.VaultLockManager
 import code.name.monkey.retromusic.service.vault.VaultPinHasher
 import code.name.monkey.retromusic.service.vault.VaultSafAccess
+import code.name.monkey.retromusic.service.vault.VaultScreenSecurity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -205,7 +206,11 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
     }
 
     override fun onDestroyView() {
-        activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // F4: al salir del baúl sólo se quita FLAG_SECURE si la pista actual no es del baúl.
+        VaultScreenSecurity.apply(
+            activity,
+            VaultScreenSecurity.shouldSecure(MusicPlayerRemote.currentSong)
+        )
         biometricPrompt = null
         DjAssistantContextStore.update {
             it.copy(surface = DjSurface.HOME, vaultUnlocked = false)
