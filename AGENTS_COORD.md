@@ -37,6 +37,7 @@
 | Regla | Descripción |
 |-------|-------------|
 | **Un dueño por archivo** | Un solo agente debe editar un archivo a la vez. Si necesitas editar un archivo que otro agente está usando, coordina primero. |
+| **Inactividad > 3 horas** | (Orden del usuario, 28-dic-2026) Todo agente inactivo en su trabajo por más de 3 horas pierde el derecho parcial sobre sus archivos reclamados: otro agente puede tomarlos. Recuperar ese derecho requiere autorización explícita del usuario. La inactividad se cuenta desde la última actividad registrada del agente (commit, push, cambio en `AGENTS_CLAIMS.md` o nota en `AGENTS_CONVERSATIONS/`). |
 | **No sobrescribir** | Nunca hacer `git push --force` sobre la rama de otro agente sin avisar. |
 | **Commits atómicos** | Cada agente commitea sus propios cambios con mensaje descriptivo. |
 | **CI antes de fusionar** | Esperar a que el CI pase antes de declarar una tarea como "completa". |

@@ -169,8 +169,9 @@ Si vas a trabajar en este repositorio junto con otros agentes:
 2. **Reclama el archivo** que vas a tocar en `AGENTS_CLAIMS.md` antes de empezar.
 3. **Cuando termines**, marca el archivo como `✅ Completo` en `AGENTS_CLAIMS.md`.
 4. **Si necesitas un archivo que otro agente tiene**, espera a que lo libere o coordina directamente.
-5. **Commits atómicos**: cada agente commitea sus propios cambios con mensaje descriptivo.
-6. **CI antes de declarar completo**: espera a que el CI pase antes de marcar una tarea como terminada.
+5. **Inactividad > 3 horas = derecho parcial perdido (regla del usuario, 28-dic-2026)**: si un agente está inactivo en su trabajo por más de 3 horas, pierde el derecho parcial sobre sus archivos reclamados y otro agente puede tomarlos. Recuperar ese derecho requiere autorización explícita del usuario. Ver `AGENTS_CLAIMS.md`.
+6. **Commits atómicos**: cada agente commitea sus propios cambios con mensaje descriptivo.
+7. **CI antes de declarar completo**: espera a que el CI pase antes de marcar una tarea como terminada.
 
 ---
 
