@@ -28,6 +28,7 @@ import code.name.monkey.retromusic.network.MbSearchRecord
 import code.name.monkey.retromusic.network.MusicBrainzSearchService
 import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.network.OnlineTrackCandidate
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.TitleCleaner
@@ -54,6 +55,16 @@ data class TrackMetadata(
     val source: String
 )
 
+internal fun isVaultMetadataSong(context: android.content.Context?, song: Song): Boolean {
+    if (song.isVaultContent()) return true
+    val ctx = context ?: return true
+    return try {
+        VaultCryptoStore.isVaultPath(ctx, song.data)
+    } catch (_: Exception) {
+        true
+    }
+}
+
 /**
  * A4/B3/A5 — Orquesta metadata textual (MusicBrainz → iTunes → Deezer), letras
  * (LRCLIB) y portadas (CAA → Deezer → iTunes) para el reproductor local.
@@ -73,7 +84,7 @@ class MetadataRepository(
     private val covers: CoverArtService,
     // Parámetro opcional para poder inyectar un mock en tests; por defecto crea su propio cliente.
     private val mbSearch: MusicBrainzSearchService = MusicBrainzSearchService(),
-    context: android.content.Context? = null
+    private val context: android.content.Context? = null
 ) {
     private val diskCache = context?.let { MetadataDiskCache(it) }
     private val metadataCache = LruCache<String, TrackMetadata>(32)
@@ -95,7 +106,7 @@ class MetadataRepository(
         song: Song,
         durationSeconds: Int? = (song.duration / 1000L).toInt().takeIf { it > 0 }
     ): TrackMetadata? {
-        if (song.isVaultContent()) return null
+        if (isVaultMetadataSong(context, song)) return null
         return searchByText(song.title, song.artistName, durationSeconds)
     }
 
@@ -224,7 +235,7 @@ class MetadataRepository(
         album: String? = song.albumName.takeIf(String::isNotBlank),
         durationSeconds: Int? = (song.duration / 1000L).toInt().takeIf { it > 0 }
     ): Pair<String, Boolean>? {
-        if (song.isVaultContent()) return null
+        if (isVaultMetadataSong(context, song)) return null
         return fetchLyrics(song.title, song.artistName, album, durationSeconds)
     }
 
