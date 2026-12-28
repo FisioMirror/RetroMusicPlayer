@@ -244,6 +244,8 @@ class MusicService : MediaBrowserServiceCompat(),
     private val updateFavoriteReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             isCurrentFavorite { isFavorite ->
+                // E2/E3 (Lovable-Stats): «me gusta» → Last.fm/ListenBrainz si hay opt-in.
+                playEventRecorder.onFavoriteState(currentSong, isFavorite)
                 if (!isForeground) {
                     playingNotification?.updateMetadata(currentSong) {
                         playingNotification?.setPlaying(isPlaying)
@@ -1296,6 +1298,8 @@ class MusicService : MediaBrowserServiceCompat(),
                 isCurrentFavorite { isFavorite ->
                     playingNotification?.updateFavorite(isFavorite)
                     startForegroundOrNotify()
+                    // E2/E3 (Lovable-Stats): sincronizar «me gusta» si el usuario lo activó.
+                    playEventRecorder.onFavoriteState(currentSong, isFavorite)
                 }
             }
 
@@ -1308,6 +1312,8 @@ class MusicService : MediaBrowserServiceCompat(),
                     isCurrentFavorite { isFavorite ->
                         playingNotification?.updateFavorite(isFavorite)
                         startForegroundOrNotify()
+                        // E2/E3: estado base de la pista nueva (no se envía nada).
+                        playEventRecorder.onFavoriteState(currentSong, isFavorite)
                     }
                 }
                 savePosition()

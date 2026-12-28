@@ -22,10 +22,14 @@ import code.name.monkey.retromusic.network.LastFmResult
 import code.name.monkey.retromusic.network.LastFmScrobbleService
 import code.name.monkey.retromusic.network.LastFmSigner
 import code.name.monkey.retromusic.network.ListenBrainzAdditionalInfo
+import code.name.monkey.retromusic.network.ListenBrainzFeedbackRequest
 import code.name.monkey.retromusic.network.ListenBrainzListen
+import code.name.monkey.retromusic.network.ListenBrainzPlayingNowListen
+import code.name.monkey.retromusic.network.ListenBrainzPlayingNowRequest
 import code.name.monkey.retromusic.network.ListenBrainzService
 import code.name.monkey.retromusic.network.ListenBrainzSubmitRequest
 import code.name.monkey.retromusic.network.ListenBrainzTrackMetadata
+import code.name.monkey.retromusic.service.scrobble.ScrobbleExtras
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import code.name.monkey.retromusic.util.logD
 import code.name.monkey.retromusic.util.logE
@@ -238,7 +242,7 @@ class ScrobbleDispatcher(
             val eligible = applyVaultDestinationPolicy(queue.liveItems())
                 .filter { it.nextAttemptAt <= now }
             if (eligible.isEmpty()) {
-                queue.removeCompleted(lbEnabled, lfEnabled)
+                queue.removeCompleted(keys.hasListenBrainzCredentials(), keys.hasLastFmCredentials())
                 return
             }
 
@@ -265,7 +269,7 @@ class ScrobbleDispatcher(
                 }
             }
 
-            queue.removeCompleted(lbEnabled, lfEnabled)
+            queue.removeCompleted(keys.hasListenBrainzCredentials(), keys.hasLastFmCredentials())
 
             if (!sentSomething) return // todo en backoff: no girar en vacío
             if (queue.pendingCount.value == 0) return
@@ -362,7 +366,8 @@ class ScrobbleDispatcher(
                         item.copy(
                             nextAttemptAt = System.currentTimeMillis() + backoffMs + jitter(backoffMs),
                             netFails = item.netFails + 1,
-                            lastError = "lb_429"
+                            lastError = "lb_429",
+                            lastFailedAt = System.currentTimeMillis()
                         )
                     )
                 }
@@ -460,7 +465,8 @@ class ScrobbleDispatcher(
                             item.copy(
                                 nextAttemptAt = System.currentTimeMillis() + LF_RATE_BACKOFF_MS + jitter(LF_RATE_BACKOFF_MS),
                                 netFails = item.netFails + 1,
-                                lastError = "lfm_29"
+                                lastError = "lfm_29",
+                                lastFailedAt = System.currentTimeMillis()
                             )
                         )
                     }
@@ -517,6 +523,7 @@ class ScrobbleDispatcher(
                 item.copy(
                     netFails = netFails,
                     lastError = code,
+                    lastFailedAt = now,
                     nextAttemptAt = now + backoff + jitter(backoff)
                 )
             )
@@ -546,6 +553,7 @@ class ScrobbleDispatcher(
                     attempts = attempts,
                     dropped = dropImmediately || attempts >= MAX_HARD_ATTEMPTS,
                     lastError = code,
+                    lastFailedAt = now,
                     nextAttemptAt = now + backoff + jitter(backoff)
                 )
             )
@@ -555,6 +563,143 @@ class ScrobbleDispatcher(
     /** Jitter de hasta 15% para no sincronizar reintentos (thundering herd con otros clientes). */
     private fun jitter(backoffMs: Long): Long =
         if (backoffMs <= 0) 0 else Random.nextLong(backoffMs / 7 + 1)
+
+    // ---- E4: reintento forzado ----
+
+    /** Reintenta ya los ítems indicados (o todos los reintentables) y dispara el envío. */
+    suspend fun forceRetry(ids: Set<String>? = null): Int {
+        val count = queue.forceRetry(ids)
+        requestFlush()
+        return count
+    }
+
+    // ---- E2/E3: «sonando ahora» y favoritos (best-effort, sin cola, sin reintentos) ----
+
+    @Volatile
+    private var lastNowPlayingKey: String? = null
+
+    @Volatile
+    private var lastFavoriteSongId: Long? = null
+
+    @Volatile
+    private var lastFavoriteLoved: Boolean? = null
+
+    /** «Sonando ahora». Nunca para el baúl; opt-in en Ajustes → Scrobbling. */
+    fun onNowPlaying(event: PlayEventEntity) {
+        if (!ScrobbleExtras.shouldSendExtra(
+                event.inVault, keys.nowPlayingEnabled, keys.hasAnyDestination(),
+                event.artist, event.title
+            )
+        ) return
+        val key = ScrobbleQueueItem.idOf(event.songId, event.startedAt)
+        if (key == lastNowPlayingKey) return
+        lastNowPlayingKey = key
+        scope.launch { sendNowPlaying(event) }
+    }
+
+    /**
+     * Favorito informado por el reproductor. Solo se sincroniza un cambio real sobre la misma
+     * canción ([ScrobbleExtras.isRealFavoriteChange]); nunca para el baúl.
+     */
+    fun onFavoriteChanged(
+        songId: Long,
+        title: String,
+        artist: String,
+        loved: Boolean,
+        inVault: Boolean
+    ) {
+        val realChange = ScrobbleExtras.isRealFavoriteChange(
+            lastFavoriteSongId, lastFavoriteLoved, songId, loved
+        )
+        lastFavoriteSongId = songId
+        lastFavoriteLoved = loved
+        if (!realChange) return
+        if (!ScrobbleExtras.shouldSendExtra(
+                inVault, keys.loveSyncEnabled, keys.hasAnyDestination(), artist, title
+            )
+        ) return
+        scope.launch { sendLove(title, artist, loved) }
+    }
+
+    private suspend fun sendNowPlaying(event: PlayEventEntity) {
+        if (keys.hasListenBrainz()) {
+            try {
+                val version = BuildConfig.VERSION_NAME.removeSuffix(" DEBUG")
+                listenBrainz.submitPlayingNow(
+                    "Token ${keys.listenBrainzToken}",
+                    ListenBrainzPlayingNowRequest(
+                        payload = listOf(
+                            ListenBrainzPlayingNowListen(
+                                ListenBrainzTrackMetadata(
+                                    artistName = event.artist,
+                                    trackName = event.title,
+                                    releaseName = event.album.takeIf { it.isNotBlank() },
+                                    additionalInfo = ListenBrainzAdditionalInfo(
+                                        durationMs = event.durationMs.takeIf { it > 0 },
+                                        mediaPlayer = "RetroMusicPlayer",
+                                        mediaPlayerVersion = version,
+                                        submissionClient = "RetroMusicPlayer",
+                                        submissionClientVersion = version
+                                    )
+                                )
+                            )
+                        )
+                    )
+                ).errorBody()?.close()
+            } catch (e: Exception) {
+                logD("ListenBrainz now playing falló (${e.javaClass.simpleName})")
+            }
+        }
+        if (keys.hasLastFm()) {
+            try {
+                val response = lastFm.trackMethod(
+                    ScrobbleExtras.lastFmNowPlayingFields(
+                        event.artist, event.title, event.album, event.durationMs,
+                        keys.lastFmApiKey, keys.lastFmSessionKey, keys.lastFmApiSecret
+                    )
+                )
+                response.body()?.close()
+                response.errorBody()?.close()
+            } catch (e: Exception) {
+                logD("Last.fm now playing falló (${e.javaClass.simpleName})")
+            }
+        }
+    }
+
+    private suspend fun sendLove(title: String, artist: String, loved: Boolean) {
+        if (keys.hasLastFm()) {
+            try {
+                val response = lastFm.trackMethod(
+                    ScrobbleExtras.lastFmLoveFields(
+                        artist, title, loved,
+                        keys.lastFmApiKey, keys.lastFmSessionKey, keys.lastFmApiSecret
+                    )
+                )
+                response.body()?.close()
+                response.errorBody()?.close()
+            } catch (e: Exception) {
+                logD("Last.fm love falló (${e.javaClass.simpleName})")
+            }
+        }
+        if (keys.hasListenBrainz()) {
+            try {
+                val auth = "Token ${keys.listenBrainzToken}"
+                val mbid = listenBrainz.lookupRecording(auth, artist, title)
+                    .body()?.recordingMbid?.takeIf { it.isNotBlank() }
+                if (mbid == null) {
+                    // Sin MBID ListenBrainz no acepta feedback: se omite sin inventar nada.
+                    logD("ListenBrainz love: grabación sin MBID; se omite")
+                } else {
+                    listenBrainz.recordingFeedback(
+                        auth,
+                        ListenBrainzFeedbackRequest(mbid, if (loved) 1 else 0)
+                    ).errorBody()?.close()
+                }
+            } catch (e: Exception) {
+                logD("ListenBrainz love falló (${e.javaClass.simpleName})")
+            }
+        }
+    }
 
     /** Libera el scope (Koin singleton: se llama al morir la app/proceso si se desea). */
     fun shutdown() {

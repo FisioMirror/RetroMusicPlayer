@@ -149,6 +149,37 @@ class ScrobbleKeyProvider(context: Context) {
     /** true si al menos un destino de scrobbling está listo para enviar. */
     fun hasAnyDestination(): Boolean = hasListenBrainz() || hasLastFm()
 
+    // ---- E2/E3: «sonando ahora» y favoritos (opt-in, nunca para el baúl) ----
+
+    var nowPlayingEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NOW_PLAYING, false)
+        set(value) = prefs.edit().putBoolean(KEY_NOW_PLAYING, value).apply()
+
+    var loveSyncEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LOVE_SYNC, false)
+        set(value) = prefs.edit().putBoolean(KEY_LOVE_SYNC, value).apply()
+
+    // ---- J6: credenciales guardadas aunque el servicio esté pausado ----
+
+    /** Hay token aunque el switch esté apagado (pausa): la cola de ese servicio se conserva. */
+    fun hasListenBrainzCredentials(): Boolean = listenBrainzToken.isNotBlank()
+
+    fun hasLastFmCredentials(): Boolean =
+        lastFmApiKey.isNotBlank() && lastFmApiSecret.isNotBlank() && lastFmSessionKey.isNotBlank()
+
+    /** J6 — revoca un servicio: borra sus credenciales y lo apaga, sin tocar la cola del otro. */
+    fun revokeListenBrainz() {
+        prefs.edit().remove(KEY_LB_TOKEN).putBoolean(KEY_LB_ENABLED, false).apply()
+    }
+
+    fun revokeLastFm() {
+        prefs.edit()
+            .remove(KEY_LFM_SESSION_KEY)
+            .remove(KEY_LFM_USERNAME)
+            .putBoolean(KEY_LFM_ENABLED, false)
+            .apply()
+    }
+
     /**
      * E1 — true si hay riesgo de doble scrobble: Pano Scrobbler está instalado
      * Y el scrobbling nativo (ListenBrainz o Last.fm) está activo.
@@ -179,5 +210,7 @@ class ScrobbleKeyProvider(context: Context) {
 
         /** E1: usuario fue advertido del riesgo de doble scrobble y eligió continuar. */
         const val KEY_AVOID_DOUBLE_SCROBBLE = "avoid_double_scrobble"
+        const val KEY_NOW_PLAYING = "scrobble_now_playing"
+        const val KEY_LOVE_SYNC = "scrobble_love_sync"
     }
 }

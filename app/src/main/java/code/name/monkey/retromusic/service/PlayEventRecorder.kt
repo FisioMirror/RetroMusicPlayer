@@ -19,6 +19,7 @@ import code.name.monkey.retromusic.db.PlayEventDao
 import code.name.monkey.retromusic.db.PlayEventEntity
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.ScrobbleDispatcher
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -84,6 +85,8 @@ class PlayEventRecorder(
             clock.start(now, playing)
         }
         closed?.let { notifyScrobbler(it) }
+        // E2/E3: «sonando ahora» solo si de verdad arrancó a sonar (dedupe en el dispatcher).
+        if (playing) current?.let { scrobbleDispatcher?.onNowPlaying(it) }
     }
 
     /**
@@ -129,10 +132,28 @@ class PlayEventRecorder(
 
     /** Reanudación tras pausa (o primer play de una pista abierta sin reproducir). */
     suspend fun trackResumed() {
-        mutex.withLock {
-            if (current == null) return
+        val event = mutex.withLock {
+            val event = current ?: return
             clock.resume(clockSource())
+            event
         }
+        // Primer play de una pista restaurada pausada: «sonando ahora» (el dispatcher deduplica).
+        scrobbleDispatcher?.onNowPlaying(event)
+    }
+
+    /**
+     * E2/E3 — el reproductor informó el estado de favorito de [song]. El dispatcher decide si
+     * fue un cambio real y si corresponde sincronizarlo (opt-in, nunca el baúl).
+     */
+    fun onFavoriteState(song: Song, loved: Boolean) {
+        if (song.id < 0) return
+        scrobbleDispatcher?.onFavoriteChanged(
+            songId = song.id,
+            title = song.title,
+            artist = song.artistName,
+            loved = loved,
+            inVault = song.isVaultContent() || currentOrigin.isCurrentInVault
+        )
     }
 
     /** Cierra el evento actual como completado (fin natural de pista). */

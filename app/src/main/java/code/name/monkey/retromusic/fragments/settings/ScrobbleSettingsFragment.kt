@@ -29,7 +29,11 @@ import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.network.LastFmScrobbleService
 import code.name.monkey.retromusic.network.LastFmSigner
+import code.name.monkey.retromusic.repository.ScrobbleDispatcher
+import code.name.monkey.retromusic.repository.ScrobbleQueueItem
 import code.name.monkey.retromusic.repository.ScrobbleQueueRepository
+import code.name.monkey.retromusic.service.scrobble.ScrobbleFailureKind
+import code.name.monkey.retromusic.service.scrobble.ScrobbleService
 import code.name.monkey.retromusic.util.PanoScrobblerDetector
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import code.name.monkey.retromusic.util.VaultNotificationMode
@@ -41,6 +45,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.koin.android.ext.android.inject
+import java.text.DateFormat
+import java.util.Date
 
 /**
  * E2/E3/E4 — Preferencias del scrobbling.
@@ -57,6 +63,7 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
     private val keys by inject<ScrobbleKeyProvider>()
     private val queue by inject<ScrobbleQueueRepository>()
     private val lastFm by inject<LastFmScrobbleService>()
+    private val dispatcher by inject<ScrobbleDispatcher>()
 
     /** Scope propio: se cancela al salir para no observar la cola con la vista muerta. */
     private val workScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -116,6 +123,24 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
         )
         bindVaultNotificationMode()
 
+        // E2/E3
+        bindExtraSwitch(KEY_NOW_PLAYING, { keys.nowPlayingEnabled }, { keys.nowPlayingEnabled = it })
+        bindExtraSwitch(KEY_LOVE_SYNC, { keys.loveSyncEnabled }, { keys.loveSyncEnabled = it })
+        // E4
+        findPreference<Preference>(KEY_PENDING)?.setOnPreferenceClickListener {
+            showPendingDialog()
+            true
+        }
+        // J6
+        findPreference<Preference>(KEY_LB_REVOKE)?.setOnPreferenceClickListener {
+            confirmRevoke(ScrobbleService.LISTENBRAINZ)
+            true
+        }
+        findPreference<Preference>(KEY_LFM_REVOKE)?.setOnPreferenceClickListener {
+            confirmRevoke(ScrobbleService.LASTFM)
+            true
+        }
+
         findPreference<Preference>(KEY_DISCARD)?.setOnPreferenceClickListener {
             confirmDiscard()
             true
@@ -144,6 +169,10 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
             // (Pano instalado + nativo activo), mostrar aviso una sola vez.
             if (enabled && key in listOf(KEY_LB_ENABLED, KEY_LFM_ENABLED)) {
                 showDoubleScrobbleWarningIfNeeded()
+                // J6: reanudar tras una pausa pide confirmar la cola acumulada.
+                confirmResumeIfNeeded(
+                    if (key == KEY_LB_ENABLED) ScrobbleService.LISTENBRAINZ else ScrobbleService.LASTFM
+                )
             }
             false
         }
@@ -417,6 +446,168 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
             .colorButtons()
     }
 
+    // ---- E2/E3: «sonando ahora» y favoritos ----
+
+    private fun bindExtraSwitch(key: String, get: () -> Boolean, set: (Boolean) -> Unit) {
+        val preference = findPreference<ATESwitchPreference>(key) ?: return
+        preference.isChecked = get()
+        preference.setOnPreferenceChangeListener { _, newValue ->
+            set(newValue as Boolean)
+            true
+        }
+    }
+
+    // ---- E4: detalle de pendientes, motivo del fallo y reintento forzado ----
+
+    private fun showPendingDialog() {
+        workScope.launch {
+            val items = queue.snapshot().sortedByDescending { it.startedAt }
+            if (items.isEmpty()) {
+                showToast(R.string.scrobble_pending_empty, Toast.LENGTH_SHORT)
+                return@launch
+            }
+            val labels = items.map { describeItem(it) }.toTypedArray()
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(getString(R.string.scrobble_pending_dialog_title, items.size))
+                .setItems(labels) { _, which -> showItemActions(items[which]) }
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.scrobble_retry_all) { _, _ -> retry(null) }
+                .show()
+                .colorButtons()
+        }
+    }
+
+    /** Una línea por ítem. Las pistas del baúl nunca muestran título ni artista (Regla 8). */
+    private fun describeItem(item: ScrobbleQueueItem): String {
+        val name = if (item.inVault) {
+            getString(R.string.scrobble_vault_item)
+        } else {
+            "${item.title} — ${item.artist}"
+        }
+        val targets = buildList {
+            if (!item.listenBrainzSent) add(getString(R.string.scrobble_listenbrainz_title))
+            if (!item.lastFmSent) add(getString(R.string.scrobble_lastfm_title))
+        }.joinToString(", ")
+        val state = when {
+            item.dropped -> getString(R.string.scrobble_item_dropped)
+            item.nextAttemptAt > System.currentTimeMillis() -> getString(
+                R.string.scrobble_item_retry_at,
+                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(item.nextAttemptAt))
+            )
+            else -> getString(R.string.scrobble_item_waiting)
+        }
+        val reason = item.lastFailedReason?.let { " · ${getString(failureText(it))}" }.orEmpty()
+        return "$name\n${getString(R.string.scrobble_item_targets, targets)} · $state$reason"
+    }
+
+    private fun failureText(kind: ScrobbleFailureKind): Int = when (kind) {
+        ScrobbleFailureKind.NETWORK -> R.string.scrobble_fail_network
+        ScrobbleFailureKind.RATE_LIMIT -> R.string.scrobble_fail_rate_limit
+        ScrobbleFailureKind.AUTH -> R.string.scrobble_fail_auth
+        ScrobbleFailureKind.CONFIG -> R.string.scrobble_fail_config
+        ScrobbleFailureKind.BAD_REQUEST -> R.string.scrobble_fail_bad_request
+        ScrobbleFailureKind.SERVER -> R.string.scrobble_fail_server
+        ScrobbleFailureKind.UNKNOWN -> R.string.scrobble_fail_unknown
+    }
+
+    private fun showItemActions(item: ScrobbleQueueItem) {
+        val actions = mutableListOf<Pair<Int, () -> Unit>>()
+        if (item.canForceRetry()) actions += R.string.scrobble_retry_one to { retry(setOf(item.id)) }
+        actions += R.string.scrobble_discard_one to { confirmDiscardOne(item) }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(describeItem(item).substringBefore('\n'))
+            .setItems(actions.map { getString(it.first) }.toTypedArray()) { _, which ->
+                actions[which].second()
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+            .colorButtons()
+    }
+
+    private fun retry(ids: Set<String>?) {
+        workScope.launch {
+            val count = dispatcher.forceRetry(ids)
+            if (count > 0) {
+                showToast(getString(R.string.scrobble_retry_started, count), Toast.LENGTH_SHORT)
+            } else {
+                showToast(R.string.scrobble_retry_nothing, Toast.LENGTH_SHORT)
+            }
+        }
+    }
+
+    private fun confirmDiscardOne(item: ScrobbleQueueItem) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.scrobble_discard_one)
+            .setMessage(R.string.scrobble_discard_one_confirm)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                workScope.launch { queue.discard(item.id) }
+            }
+            .show()
+            .colorButtons()
+    }
+
+    // ---- J6: pausar (switch), reanudar con confirmación y revocar sin perder la otra cola ----
+
+    private fun serviceName(service: ScrobbleService): String = getString(
+        if (service == ScrobbleService.LISTENBRAINZ) R.string.scrobble_listenbrainz_title
+        else R.string.scrobble_lastfm_title
+    )
+
+    /** Al reactivar un servicio pausado con cola acumulada, preguntar antes de enviarla. */
+    private fun confirmResumeIfNeeded(service: ScrobbleService, onSkip: () -> Unit = {}) {
+        workScope.launch {
+            val pending = queue.pendingCountFor(service)
+            if (pending == 0) {
+                dispatcher.requestFlush()
+                return@launch
+            }
+            val name = serviceName(service)
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(getString(R.string.scrobble_resume_title, name))
+                .setMessage(getString(R.string.scrobble_resume_confirm, pending, name))
+                .setCancelable(false)
+                .setNegativeButton(R.string.scrobble_resume_skip) { _, _ ->
+                    workScope.launch {
+                        queue.resolveService(service)
+                        onSkip()
+                    }
+                }
+                .setPositiveButton(R.string.scrobble_resume_send) { _, _ ->
+                    dispatcher.requestFlush()
+                }
+                .show()
+                .colorButtons()
+        }
+    }
+
+    private fun confirmRevoke(service: ScrobbleService) {
+        workScope.launch {
+            val pending = queue.pendingCountFor(service)
+            val name = serviceName(service)
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(
+                    if (service == ScrobbleService.LISTENBRAINZ) R.string.scrobble_revoke_lb
+                    else R.string.scrobble_revoke_lfm
+                )
+                .setMessage(getString(R.string.scrobble_revoke_confirm, name, pending))
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    workScope.launch {
+                        if (service == ScrobbleService.LISTENBRAINZ) keys.revokeListenBrainz()
+                        else keys.revokeLastFm()
+                        queue.resolveService(service)
+                        dispatcher.requestFlush() // limpia lo que ya quedó completo
+                        refreshSummaries()
+                        invalidateSettings()
+                        showToast(getString(R.string.scrobble_revoked, name), Toast.LENGTH_SHORT)
+                    }
+                }
+                .show()
+                .colorButtons()
+        }
+    }
+
     /** Refresca los resúmenes con el estado real (qué hay configurado y cuánta cola hay). */
     private fun refreshSummaries() {
         findPreference<Preference>(KEY_LB_TOKEN)?.summary = if (keys.listenBrainzToken.isBlank()) {
@@ -442,7 +633,11 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
         val pending = findPreference<Preference>(KEY_PENDING) ?: return
         workScope.launch {
             queue.pendingCount.collect { count ->
-                pending.summary = getString(R.string.scrobble_pending_count, count)
+                pending.summary = if (count == 0) {
+                    getString(R.string.scrobble_pending_empty)
+                } else {
+                    getString(R.string.scrobble_pending_tap, count)
+                }
             }
         }
     }
@@ -468,5 +663,9 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
         const val KEY_PENDING = "scrobble_pending"
         const val KEY_DISCARD = "scrobble_discard"
         const val KEY_CLEAR = "scrobble_clear"
+        const val KEY_NOW_PLAYING = "scrobble_now_playing"
+        const val KEY_LOVE_SYNC = "scrobble_love_sync"
+        const val KEY_LB_REVOKE = "scrobble_lb_revoke"
+        const val KEY_LFM_REVOKE = "scrobble_lfm_revoke"
     }
 }
