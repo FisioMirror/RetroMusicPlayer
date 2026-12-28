@@ -6,8 +6,8 @@ import code.name.monkey.retromusic.lyrics.LyricsfileParser
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.network.LrclibTrack
 import code.name.monkey.retromusic.network.withNetworkPolicy
-import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.isVaultContent
+import code.name.monkey.retromusic.util.isPublicSongPath
 import com.google.gson.annotations.SerializedName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -188,12 +188,8 @@ class LyricsRemoteSearch(
 
     fun isBlocked(song: Song): Boolean {
         if (song.isVaultContent() || !remoteEnabled || !networkEnabled) return true
-        val ctx = context ?: return false
-        return try {
-            VaultCryptoStore.isVaultPath(ctx, song.data)
-        } catch (_: Exception) {
-            true
-        }
+        val ctx = context ?: return true
+        return !isPublicSongPath(ctx, song.data)
     }
 
     private val cleanAppId: String? get() = appId?.trim()?.takeIf { it.isNotEmpty() }

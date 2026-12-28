@@ -1,8 +1,8 @@
 package code.name.monkey.retromusic.lyrics.provider
 
 import code.name.monkey.retromusic.model.Song
-import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.isVaultContent
+import code.name.monkey.retromusic.util.isPublicSongPath
 import code.name.monkey.retromusic.util.PreferenceUtil
 
 /**
@@ -100,14 +100,8 @@ class LyricsOrchestrator(
         if (song.isVaultContent() || !remoteEnabled || !networkEnabled) {
             return null
         }
-        if (context != null) {
-            val vaultPath = try {
-                VaultCryptoStore.isVaultPath(context, song.data)
-            } catch (_: Exception) {
-                true
-            }
-            if (vaultPath) return null
-        }
+        if (context != null && !isPublicSongPath(context, song.data)) return null
+        if (context == null && song.data.isBlank()) return null
 
         // 1. Primario: LRCLIB.
         val lrclib = try {

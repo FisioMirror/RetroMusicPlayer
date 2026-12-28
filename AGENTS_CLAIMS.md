@@ -16,6 +16,7 @@
 | `repository/PendingTagQueueRepository.kt`, `repository/PendingTagRetryPolicy.kt`, `activities/identify/AudioIdentifyActivity.kt`, `res/layout/item_identify_result.xml`, `res/values/strings_identify_pending.xml`, `app/src/test/java/code/name/monkey/retromusic/repository/PendingTagQueueRepositoryTest.kt`, `app/src/test/java/code/name/monkey/retromusic/repository/PendingTagRetryPolicyTest.kt` | Vibe Agent | 28-dic 04:15 UTC | C5: reintento textual con duración ±3 s, backoff persistente y revisión de candidatas | ✅ Completo |
 | `res/layout/fragment_circle_player.xml`, `res/layout/fragment_md3_player_playback_controls.xml`, `res/layout/app_widget_*.xml`, `res/layout/layout_notification_*.xml`, `res/values/strings_accessibility.xml` | Vibe Agent | 28-dic 04:20 UTC | Accesibilidad: contentDescription en controles de reproductor, widgets y notificaciones | ✅ Completo |
 | `activities/LibraryHealthActivity.kt`, `util/LibraryHealthSongFilter.kt`, `util/PublicSongFilter.kt`, `repository/DuplicateScanRepository.kt`, `res/values/strings_library_health.xml`, `app/src/test/java/code/name/monkey/retromusic/util/LibraryHealthSongFilterTest.kt` | Vibe Agent | 28-dic 04:45 UTC | N12/C4/DJ-D2: filtro canónico fail-closed para salud, duplicados, cachés y clusters | ✅ Completo |
+| `res/menu/menu_lyrics.xml`, `app/src/test/java/code/name/monkey/retromusic/lyrics/provider/LyricsRemoteSearchPrivacyTest.kt` | Vibe Agent | 28-dic 04:50 UTC | B3/B5: selector manual de candidatas y pruebas de privacidad | ✅ Completo |
 
 ---
 

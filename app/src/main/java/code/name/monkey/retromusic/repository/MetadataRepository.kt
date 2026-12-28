@@ -93,7 +93,8 @@ class MetadataRepository(
         primary = LrclibLyricsProvider(lrclib),
         fallback = NetEaseLyricsProvider(),
         remoteEnabled = PreferenceUtil.lyricsRemoteEnabled,
-        neteaseFallback = PreferenceUtil.lyricsNetEaseFallback
+        neteaseFallback = PreferenceUtil.lyricsNetEaseFallback,
+        context = context
     )
 
     /** Ruta tipada para callers que ya tienen la canción; nunca envía metadatos del baúl. */

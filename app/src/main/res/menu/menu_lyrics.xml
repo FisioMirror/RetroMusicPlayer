@@ -6,4 +6,9 @@
         android:icon="@drawable/ic_search"
         android:title="@string/action_search"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/action_lyrics_candidates"
+        android:icon="@drawable/ic_search"
+        android:title="@string/lyrics_choose_candidates"
+        app:showAsAction="never" />
 </menu>

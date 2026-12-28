@@ -21,6 +21,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.text.InputType
 import android.view.*
+import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,6 +44,8 @@ import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.MusicProgressViewUpdateHelper
 import code.name.monkey.retromusic.lyrics.LrcView
 import code.name.monkey.retromusic.lyrics.provider.LyricsOrchestrator
+import code.name.monkey.retromusic.lyrics.provider.LyricsRemoteSearch
+import code.name.monkey.retromusic.lyrics.provider.ResolvedLyrics
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.vault.isVaultContent
@@ -51,6 +54,8 @@ import code.name.monkey.retromusic.util.LyricUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.UriUtil
 import com.afollestad.materialdialogs.input.input
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -209,12 +214,15 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     }
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == R.id.action_search) {
-            if (isVaultSong(song)) {
-                showVaultLyricsBlocked()
-            } else {
-                openUrl(googleSearchLrcUrl)
+        when (item.itemId) {
+            R.id.action_search -> {
+                if (isVaultSong(song)) {
+                    showVaultLyricsBlocked()
+                } else {
+                    openUrl(googleSearchLrcUrl)
+                }
             }
+            R.id.action_lyrics_candidates -> showCandidatePicker()
         }
         return false
     }
@@ -401,6 +409,105 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
             binding.lyricsView.isVisible = true
             LyricsType.SYNCED_LYRICS
         }
+    }
+
+    private fun showCandidatePicker() {
+        if (isVaultSong(song)) {
+            showVaultLyricsBlocked()
+            return
+        }
+        if (!PreferenceUtil.lyricsRemoteEnabled) {
+            showLyricsMessage(R.string.lyrics_remote_disabled)
+            return
+        }
+        if (!PreferenceUtil.networkMetadataEnabled) {
+            showLyricsMessage(R.string.network_metadata_disabled)
+            return
+        }
+        val appContext = requireContext().applicationContext
+        showLyricsMessage(R.string.lyrics_candidates_searching)
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val search = LyricsRemoteSearch(
+                    remoteEnabled = PreferenceUtil.lyricsRemoteEnabled,
+                    networkEnabled = PreferenceUtil.networkMetadataEnabled,
+                    neteaseEnabled = PreferenceUtil.lyricsNetEaseFallback,
+                    context = appContext
+                )
+                val ranked = withContext(Dispatchers.IO) {
+                    search.searchCandidates(
+                        song = song,
+                        title = song.title,
+                        artist = song.artistName,
+                        album = song.albumName.takeIf { it.isNotBlank() },
+                        durationSec = (song.duration / 1000).toInt(),
+                        includeMismatched = true
+                    )
+                }
+                if (ranked.isEmpty()) {
+                    showLyricsMessage(R.string.lyrics_candidates_empty)
+                    return@launch
+                }
+                val labels = ranked.map { rankedCandidate ->
+                    val candidate = rankedCandidate.candidate
+                    val details = buildString {
+                        append(candidate.source.name)
+                        candidate.albumName?.takeIf { it.isNotBlank() }?.let {
+                            append(" · ").append(it)
+                        }
+                        candidate.durationSec?.let {
+                            append(" · ").append(getString(R.string.lyrics_candidate_duration, it))
+                        }
+                    }
+                    getString(
+                        R.string.lyrics_candidate_item,
+                        candidate.trackName,
+                        candidate.artistName,
+                        details,
+                        rankedCandidate.score.toInt()
+                    )
+                }.toTypedArray()
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.lyrics_choose_candidates)
+                    .setItems(labels) { _, which ->
+                        val candidate = ranked[which].candidate
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            try {
+                                val resolved = withContext(Dispatchers.IO) { search.resolve(candidate) }
+                                if (resolved == null) {
+                                    showLyricsMessage(R.string.lyrics_candidates_error)
+                                } else {
+                                    openResolvedLyrics(resolved)
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                showLyricsMessage(R.string.lyrics_candidates_error)
+                            }
+                        }
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showLyricsMessage(R.string.lyrics_candidates_error)
+            }
+        }
+    }
+
+    private fun openResolvedLyrics(resolved: ResolvedLyrics) {
+        val synced = resolved.synced?.takeIf { it.isNotBlank() }
+        val plain = resolved.plain?.takeIf { it.isNotBlank() }
+        when {
+            synced != null -> editSyncedLyrics(lyrics = synced)
+            plain != null -> editNormalLyrics(lyrics = plain)
+            else -> showLyricsMessage(R.string.lyrics_candidates_error)
+        }
+    }
+
+    private fun showLyricsMessage(messageRes: Int) {
+        context?.let { Toast.makeText(it, messageRes, Toast.LENGTH_LONG).show() }
     }
 
     /**
