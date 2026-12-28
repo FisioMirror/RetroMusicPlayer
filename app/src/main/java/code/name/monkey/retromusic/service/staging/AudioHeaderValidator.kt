@@ -14,12 +14,15 @@
  */
 package code.name.monkey.retromusic.service.staging
 
+import android.annotation.RequiresApi
 import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.Build
 
 object AudioHeaderValidator {
+    @RequiresApi(Build.VERSION_CODES.P)
     fun validate(context: Context, uri: Uri): Boolean {
         val extractor = MediaExtractor()
         return try {
