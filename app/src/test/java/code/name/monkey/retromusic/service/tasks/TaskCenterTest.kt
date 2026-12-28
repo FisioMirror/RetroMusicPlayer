@@ -185,6 +185,30 @@ class TaskCenterTest {
     }
 
     @Test
+    fun awaitActive_noBloqueaAlCompletarMientrasPausado() = runBlocking {
+        val handle = track(TaskCenter.start(TaskKind.DOWNLOAD, "Pausable", canPause = true))
+        TaskCenter.togglePause(handle.id)
+        val job = launch { handle.awaitActive() }
+        delay(150)
+        handle.complete()
+        withTimeout(2_000) { job.join() }
+        assertFalse(handle.isActive)
+        assertFalse(handle.isPaused)
+    }
+
+    @Test
+    fun awaitActive_noBloqueaAlFallarMientrasPausado() = runBlocking {
+        val handle = track(TaskCenter.start(TaskKind.ANALYSIS, "Pausable", canPause = true))
+        TaskCenter.togglePause(handle.id)
+        val job = launch { handle.awaitActive() }
+        delay(150)
+        handle.fail("error")
+        withTimeout(2_000) { job.join() }
+        assertFalse(handle.isActive)
+        assertFalse(handle.isPaused)
+    }
+
+    @Test
     fun clearFinished_eliminaSoloTerminadas() {
         val active = track(TaskCenter.start(TaskKind.ANALYSIS, "Activa"))
         val done = track(TaskCenter.start(TaskKind.ANALYSIS, "Terminada"))

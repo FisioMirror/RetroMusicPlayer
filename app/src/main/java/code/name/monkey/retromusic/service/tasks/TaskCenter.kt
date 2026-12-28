@@ -222,7 +222,7 @@ class TaskHandle internal constructor(
      * Bloquea mientras está en pausa y lanza [TaskCancelledException] si se canceló.
      */
     suspend fun awaitActive() {
-        while (paused && !cancelled) {
+        while (paused && !cancelled && !finished) {
             delay(100)
         }
         if (cancelled) throw TaskCancelledException()
@@ -231,12 +231,14 @@ class TaskHandle internal constructor(
     fun complete(detail: String = "") {
         if (!isActive) return
         finished = true
+        paused = false
         center.finish(id, TaskState.COMPLETED, detail)
     }
 
     fun fail(message: String = "") {
         if (!isActive) return
         finished = true
+        paused = false
         center.finish(id, TaskState.FAILED, message)
     }
 
@@ -249,6 +251,7 @@ class TaskHandle internal constructor(
     internal fun cancel() {
         if (cancelled) return
         cancelled = true
+        finished = true
         paused = false
         center.finish(id, TaskState.CANCELLED, "Cancelada")
         try {
