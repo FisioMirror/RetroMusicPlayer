@@ -17,10 +17,11 @@ class PendingTagRetryPolicyTest {
     }
 
     @Test
-    fun durationDesconocidaNoDescartaCandidatas() {
+    fun durationDesconocidaConservaCandidatasCuandoNoHayDuracionLocal() {
         assertTrue(PendingTagRetryPolicy.durationMatches(null, 180))
         assertFalse(PendingTagRetryPolicy.durationMatches(180, null))
-        assertFalse(PendingTagRetryPolicy.durationMatches(-1, 0))
+        assertTrue(PendingTagRetryPolicy.durationMatches(-1, 0))
+        assertTrue(PendingTagRetryPolicy.durationMatches(null, null))
     }
 
     @Test
@@ -60,12 +61,37 @@ class PendingTagRetryPolicyTest {
             candidates = listOf(other, incompatible, compatible)
         )
 
-        assertEquals(listOf("compatible"), result.map { it.candidate.providerId })
-        assertTrue(result.first().score > 0f)
+        assertEquals(listOf("compatible", "other"), result.map { it.candidate.providerId })
+        assertTrue(result.first().score >= result.last().score)
+        assertFalse(result.any { it.candidate.providerId == "incompatible" })
     }
 
     @Test
-    fun rankingLimitaCandidatasYEliminaDuplicados() {
+    fun rankingEliminaDuplicadosPorTituloArtistaYAlbum() {
+        val candidates = (1..4).map { index ->
+            candidate(
+                title = "Canción $index",
+                artist = "Artista",
+                duration = 180,
+                providerId = "$index"
+            )
+        }
+        val duplicate = candidates.first().copy(providerId = "duplicate")
+
+        val result = PendingTagRetryPolicy.rank(
+            title = "Canción",
+            artist = "Artista",
+            localDurationSeconds = 180,
+            candidates = candidates + duplicate
+        )
+
+        assertEquals(4, result.size)
+        assertEquals(4, result.map { it.candidate.providerId }.distinct().size)
+        assertFalse(result.any { it.candidate.providerId == "duplicate" })
+    }
+
+    @Test
+    fun rankingLimitaCandidatasACinco() {
         val candidates = (1..8).map { index ->
             candidate(
                 title = "Canción $index",
@@ -73,12 +99,7 @@ class PendingTagRetryPolicyTest {
                 duration = 180,
                 providerId = "$index"
             )
-        } + candidate(
-            title = "Canción 1",
-            artist = "Artista",
-            duration = 180,
-            providerId = "duplicate"
-        )
+        }
 
         val result = PendingTagRetryPolicy.rank(
             title = "Canción",
