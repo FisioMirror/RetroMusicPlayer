@@ -110,18 +110,20 @@ object LrcOffsetAdjuster {
     private val WORD_TAG = Regex("""<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>""")
 
     private fun shiftLineTimestamps(line: String, offsetMs: Long): String {
-        var result = line
-
-        // Desplazar marcas de línea al inicio
+        // Desplazar marcas de línea al inicio. Puede haber varias ([t1][t2]texto):
+        // se consumen del comienzo una por vez para no re-desplazar el tag recién escrito.
+        val shiftedPrefix = StringBuilder()
+        var rest = line
         while (true) {
-            val m = LEADING_TIME.find(result) ?: break
+            val m = LEADING_TIME.find(rest) ?: break
             val oldMs = LyricsFormats.timestampToMs(
                 m.groupValues[1], m.groupValues[2], m.groupValues[3]
             )
             val newMs = (oldMs + offsetMs).coerceAtLeast(0L)
-            val newTag = "[${LyricsFormats.formatTimestamp(newMs)}]"
-            result = newTag + result.substring(m.range.last + 1)
+            shiftedPrefix.append('[').append(LyricsFormats.formatTimestamp(newMs)).append(']')
+            rest = rest.substring(m.range.last + 1)
         }
+        var result = shiftedPrefix.toString() + rest
 
         // Desplazar marcas de palabra (LRC mejorado)
         result = WORD_TAG.replace(result) { match ->

@@ -31,6 +31,7 @@ jobs:
       # El APK ya quedó construido arriba y se sube igual (if: always()), así que un fallo
       # acá no oculta el binario; sirve para ver los tests en los logs.
       - name: Run unit tests (normal debug)
+        timeout-minutes: 12
         run: ./gradlew app:testNormalDebugUnitTest --stacktrace
 
       - name: Upload unit test reports
@@ -38,7 +39,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-reports
-          path: app/build/reports/tests/**
+          path: |
+            app/build/reports/tests/**
+            app/build/test-results/**
           if-no-files-found: ignore
 
       - name: Upload APK

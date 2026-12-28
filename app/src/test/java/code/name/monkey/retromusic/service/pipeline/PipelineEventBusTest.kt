@@ -1,7 +1,10 @@
 package code.name.monkey.retromusic.service.pipeline
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,9 +17,16 @@ class PipelineEventBusTest {
             songId = 1L,
             fieldsChanged = setOf("title", "artist")
         )
+        // SharedFlow con replay=0: hay que suscribirse ANTES de publicar.
+        // Si se publica primero, el evento se pierde y first() quedaría colgado para siempre.
+        val receivedDeferred = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeout(5_000) {
+                PipelineEventBus.subscribe<PipelineEventBus.PipelineEvent.TagEdited>().first()
+            }
+        }
         PipelineEventBus.publish(event)
 
-        val received = PipelineEventBus.subscribe<PipelineEventBus.PipelineEvent.TagEdited>().first()
+        val received = receivedDeferred.await()
         assertEquals(1L, received.songId)
         assertEquals(setOf("title", "artist"), received.fieldsChanged)
     }
