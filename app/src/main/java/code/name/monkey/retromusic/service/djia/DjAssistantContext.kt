@@ -105,6 +105,11 @@ object DjAssistantPolicy {
             } else {
                 DjAuthorization.DENIED
             }
+            DjAction.NETWORK_METADATA -> if (context.networkMetadataAuthorized) {
+                DjAuthorization.ALLOWED
+            } else {
+                DjAuthorization.DENIED
+            }
             DjAction.WRITE_TAGS -> DjAuthorization.CONFIRMATION_REQUIRED
             else -> DjAuthorization.ALLOWED
         }

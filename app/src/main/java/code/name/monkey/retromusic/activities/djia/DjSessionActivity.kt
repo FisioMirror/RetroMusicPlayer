@@ -364,7 +364,8 @@ class DjSessionActivity : AppCompatActivity() {
             it.copy(
                 surface = DjSurface.DJ_SESSION,
                 mood = currentRules.targetMood.name,
-                audioUploadAuthorized = identifyKeys.canIdentifyWithAudd()
+                audioUploadAuthorized = identifyKeys.canIdentifyWithAudd(),
+                networkMetadataAuthorized = PreferenceUtil.networkMetadataEnabled
             )
         }
         DjAssistantContextStore.updateSong(
@@ -1360,23 +1361,11 @@ class DjSessionActivity : AppCompatActivity() {
                 }
             }
             DjVoiceCommands.Command.OpenVault -> {
-                val authorization = authorizeAssistant(
-                    DjAction.OPEN_VAULT,
-                    MusicPlayerRemote.currentSong
-                )
-                DjAssistantContextStore.update { it.copy(surface = DjSurface.VAULT) }
                 startActivity(
                     Intent(this, MainActivity::class.java)
                         .putExtra(MainActivity.OPEN_VAULT, true)
                 )
-                applied(
-                    "abrir el baúl",
-                    if (authorization == DjAuthorization.CONFIRMATION_REQUIRED) {
-                        "Abriré la pantalla de bloqueo del baúl."
-                    } else {
-                        "Abriendo el baúl."
-                    }
-                )
+                applied("abrir el baúl", "Solicitaré confirmación antes de abrir el baúl.")
             }
             DjVoiceCommands.Command.MoreEnergy -> {
                 currentRules = DjIaEngine.applyLiveCommand(currentRules, "más energía")
@@ -1677,7 +1666,7 @@ class DjSessionActivity : AppCompatActivity() {
 
     private fun isVaultSong(song: Song): Boolean {
         val isVault = song.isVaultContent() ||
-            VaultCryptoStore.isVaultFile(applicationContext, File(song.data))
+            VaultCryptoStore.isVaultPath(applicationContext, song.data)
         if (isVault) {
             binding.tvAnalysisStatus.text = getString(R.string.dj_session_vault_blocked)
         }

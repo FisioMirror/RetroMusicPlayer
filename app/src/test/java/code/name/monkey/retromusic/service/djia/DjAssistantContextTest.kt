@@ -118,6 +118,20 @@ class DjAssistantContextTest {
     }
 
     @Test
+    fun metadataOnlinePublicaRespetaAutorizacion() {
+        val request = DjActionRequest(DjAction.NETWORK_METADATA)
+
+        assertEquals(
+            DjAuthorization.ALLOWED,
+            DjAssistantPolicy.authorize(request, DjAssistantContext(networkMetadataAuthorized = true))
+        )
+        assertEquals(
+            DjAuthorization.DENIED,
+            DjAssistantPolicy.authorize(request, DjAssistantContext(networkMetadataAuthorized = false))
+        )
+    }
+
+    @Test
     fun escrituraPublicaSiempreRequiereConfirmacion() {
         assertEquals(
             DjAuthorization.CONFIRMATION_REQUIRED,
