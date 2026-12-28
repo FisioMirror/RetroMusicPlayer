@@ -72,7 +72,7 @@ object TrackIdentity {
                 // Remover sufijos comunes de edición
                 val suffixes = listOf(
                     " remaster", " remastered", " deluxe", " expanded", " special edition",
-                    " live", " en vivo", " acoustico", " acústico", " acoustic",
+                    " live", " en vivo", " acustico", " acústico", " acoustic",
                     " single", " ep", " remix", " edit", " version"
                 )
                 for (suffix in suffixes) {

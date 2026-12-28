@@ -169,10 +169,15 @@ object ReleaseGroupSelector {
     /** Remueve sufijos común de edición de un título. */
     private fun stripEditionSuffix(title: String): String {
         var result = title.lowercase().trim()
+        // Sufijo de edición entre paréntesis/corchetes al final, p. ej. "Song (Remastered)" o "Song [Live]"
+        val edition = "(?:remaster(?:ed)?|deluxe|expanded|special edition|collectors edition|" +
+            "limited edition|anniversary edition|live|en vivo|acustico|acústico|acoustic|" +
+            "single|ep|remix|edit)"
+        result = result.replace(Regex("\\s*[(\\[]\\s*$edition\\s*[)\\]]\\s*\\z"), "").trim()
         val suffixes = listOf(
             " remaster", " remastered", " deluxe", " expanded", " special edition",
             " collectors edition", " limited edition", " anniversary edition",
-            " live", " en vivo", " acoustico", " acústico", " acoustic",
+            " live", " en vivo", " acustico", " acústico", " acoustic",
             " single", " ep", " remix", " edit"
         )
         for (suffix in suffixes) {

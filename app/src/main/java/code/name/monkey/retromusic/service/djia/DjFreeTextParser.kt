@@ -39,29 +39,44 @@ object DjFreeTextParser {
 
     private val moodMatches = listOf(
         MoodMatch(DjIaEngine.Mood.CALM, 0.2f, "tranquilo"),
+        MoodMatch(DjIaEngine.Mood.CALM, 0.2f, "tranquila"),
         MoodMatch(DjIaEngine.Mood.CALM, 0.25f, "relajado"),
+        MoodMatch(DjIaEngine.Mood.CALM, 0.25f, "relajada"),
         MoodMatch(DjIaEngine.Mood.CALM, 0.2f, "relajante"),
         MoodMatch(DjIaEngine.Mood.CALM, 0.15f, "suave"),
         MoodMatch(DjIaEngine.Mood.CALM, 0.2f, "chill"),
         MoodMatch(DjIaEngine.Mood.CALM, 0.2f, "acústico"),
+        MoodMatch(DjIaEngine.Mood.CALM, 0.2f, "acústica"),
         MoodMatch(DjIaEngine.Mood.CALM, 0.2f, "acustico"),
+        MoodMatch(DjIaEngine.Mood.CALM, 0.2f, "acustica"),
         MoodMatch(DjIaEngine.Mood.SAD, 0.35f, "triste"),
         MoodMatch(DjIaEngine.Mood.SAD, 0.35f, "melancólico"),
+        MoodMatch(DjIaEngine.Mood.SAD, 0.35f, "melancólica"),
         MoodMatch(DjIaEngine.Mood.SAD, 0.35f, "melancolico"),
+        MoodMatch(DjIaEngine.Mood.SAD, 0.35f, "melancolica"),
         MoodMatch(DjIaEngine.Mood.HAPPY, 0.65f, "alegre"),
         MoodMatch(DjIaEngine.Mood.HAPPY, 0.65f, "feliz"),
         MoodMatch(DjIaEngine.Mood.HAPPY, 0.65f, "animado"),
+        MoodMatch(DjIaEngine.Mood.HAPPY, 0.65f, "animada"),
         MoodMatch(DjIaEngine.Mood.HAPPY, 0.65f, "fiesta"),
         MoodMatch(DjIaEngine.Mood.HAPPY, 0.7f, "baile"),
         MoodMatch(DjIaEngine.Mood.ENERGETIC, 0.85f, "energético"),
+        MoodMatch(DjIaEngine.Mood.ENERGETIC, 0.85f, "energética"),
         MoodMatch(DjIaEngine.Mood.ENERGETIC, 0.85f, "energetico"),
+        MoodMatch(DjIaEngine.Mood.ENERGETIC, 0.85f, "energica"),
+        MoodMatch(DjIaEngine.Mood.ENERGETIC, 0.85f, "enérgica"),
+        MoodMatch(DjIaEngine.Mood.ENERGETIC, 0.85f, "energetica"),
         MoodMatch(DjIaEngine.Mood.ENERGETIC, 0.9f, "intenso"),
+        MoodMatch(DjIaEngine.Mood.ENERGETIC, 0.9f, "intensa"),
         MoodMatch(DjIaEngine.Mood.ENERGETIC, 0.85f, "fuerte"),
         MoodMatch(DjIaEngine.Mood.AGGRESSIVE, 0.95f, "agresivo"),
+        MoodMatch(DjIaEngine.Mood.AGGRESSIVE, 0.95f, "agresiva"),
         MoodMatch(DjIaEngine.Mood.AGGRESSIVE, 0.95f, "rock"),
         MoodMatch(DjIaEngine.Mood.AGGRESSIVE, 0.9f, "metal"),
         MoodMatch(DjIaEngine.Mood.ROMANTIC, 0.6f, "romántico"),
+        MoodMatch(DjIaEngine.Mood.ROMANTIC, 0.6f, "romántica"),
         MoodMatch(DjIaEngine.Mood.ROMANTIC, 0.6f, "romantico"),
+        MoodMatch(DjIaEngine.Mood.ROMANTIC, 0.6f, "romantica"),
         MoodMatch(DjIaEngine.Mood.ROMANTIC, 0.6f, "amor"),
         MoodMatch(DjIaEngine.Mood.ROMANTIC, 0.6f, "romance")
     )
@@ -258,7 +273,8 @@ object DjFreeTextParser {
             return MoodMatch(DjIaEngine.Mood.CALM, 0.15f, "estudio")
         }
         for (match in moodMatches) {
-            if (normalized.contains(match.label)) return match
+            // normalizar(): quita acentos y pasa a minúsculas, igual que el texto de entrada
+            if (normalized.contains(normalize(match.label))) return match
         }
         return null
     }
