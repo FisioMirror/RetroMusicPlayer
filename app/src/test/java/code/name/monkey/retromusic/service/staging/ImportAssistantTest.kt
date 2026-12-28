@@ -54,9 +54,7 @@ class ImportAssistantTest {
     fun prepareUri_nuevoArchivo_creaBorradorPendiente() = runBlocking {
         val uri = Uri.parse("content://test/audio/uno.mp3")
         val bytes = "audio de prueba".toByteArray()
-        shadowOf(context.contentResolver).registerInputStream(uri) {
-            ByteArrayInputStream(bytes)
-        }
+        shadowOf(context.contentResolver).registerInputStream(uri, ByteArrayInputStream(bytes))
 
         val drafts = assistant.prepareUris(listOf(uri))
         assertEquals(1, drafts.size)
@@ -74,9 +72,7 @@ class ImportAssistantTest {
     fun prepareUri_duplicado_estadoDuplicate() = runBlocking {
         val uri = Uri.parse("content://test/audio/duplicado.mp3")
         val bytes = "contenido duplicado".toByteArray()
-        shadowOf(context.contentResolver).registerInputStream(uri) {
-            ByteArrayInputStream(bytes)
-        }
+        shadowOf(context.contentResolver).registerInputStream(uri, ByteArrayInputStream(bytes))
         dao.insert(
             VaultItemEntity(
                 sha256 = bytes.sha256Hex(),
@@ -99,9 +95,10 @@ class ImportAssistantTest {
     @Test
     fun prepareUri_tituloConSufijo_seLimpia() = runBlocking {
         val uri = Uri.parse("content://test/audio/titulo.mp3")
-        shadowOf(context.contentResolver).registerInputStream(uri) {
+        shadowOf(context.contentResolver).registerInputStream(
+            uri,
             ByteArrayInputStream("audio".toByteArray())
-        }
+        )
 
         val draft = assistant.prepareUris(listOf(uri)).single()
         assertNotNull(draft.cleanedTitle)
@@ -112,12 +109,14 @@ class ImportAssistantTest {
     fun prepareUris_variosArchivos_procesaTodos() = runBlocking {
         val uri1 = Uri.parse("content://test/audio/uno.mp3")
         val uri2 = Uri.parse("content://test/audio/dos.mp3")
-        shadowOf(context.contentResolver).registerInputStream(uri1) {
+        shadowOf(context.contentResolver).registerInputStream(
+            uri1,
             ByteArrayInputStream("uno".toByteArray())
-        }
-        shadowOf(context.contentResolver).registerInputStream(uri2) {
+        )
+        shadowOf(context.contentResolver).registerInputStream(
+            uri2,
             ByteArrayInputStream("dos".toByteArray())
-        }
+        )
 
         val drafts = assistant.prepareUris(listOf(uri1, uri2))
         assertEquals(2, drafts.size)
@@ -129,12 +128,8 @@ class ImportAssistantTest {
         val uri1 = Uri.parse("content://test/audio/uno.mp3")
         val uri2 = Uri.parse("content://test/audio/copia.mp3")
         val bytes = "mismo audio".toByteArray()
-        shadowOf(context.contentResolver).registerInputStream(uri1) {
-            ByteArrayInputStream(bytes)
-        }
-        shadowOf(context.contentResolver).registerInputStream(uri2) {
-            ByteArrayInputStream(bytes)
-        }
+        shadowOf(context.contentResolver).registerInputStream(uri1, ByteArrayInputStream(bytes))
+        shadowOf(context.contentResolver).registerInputStream(uri2, ByteArrayInputStream(bytes))
 
         val drafts = assistant.prepareUris(listOf(uri1, uri2))
         assertEquals(StagingDraftState.PENDING, drafts[0].state)
