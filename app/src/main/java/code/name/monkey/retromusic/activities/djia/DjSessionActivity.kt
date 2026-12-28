@@ -38,6 +38,8 @@ import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.DjIntroOutroMarkerDao
 import code.name.monkey.retromusic.db.DjIntroOutroMarkerEntity
 import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
+import code.name.monkey.retromusic.db.PlaylistEntity
+import code.name.monkey.retromusic.db.SongEntity
 import code.name.monkey.retromusic.databinding.ActivityDjSessionBinding
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.showToast
@@ -49,6 +51,7 @@ import code.name.monkey.retromusic.repository.IdentifyRepository
 import code.name.monkey.retromusic.repository.MetadataRepository
 import code.name.monkey.retromusic.repository.PendingTagItem
 import code.name.monkey.retromusic.repository.PendingTagQueueRepository
+import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.repository.TrackMetadata
@@ -64,6 +67,7 @@ import code.name.monkey.retromusic.service.djia.updateSong
 import code.name.monkey.retromusic.service.djia.AudioPcmDecoder
 import code.name.monkey.retromusic.service.djia.SilenceDetector
 import code.name.monkey.retromusic.service.djia.SilenceEdgeMerger
+import code.name.monkey.retromusic.service.djia.SmartMixPlaylistBuilder
 import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.service.djia.AudioTagFeatureParser
 import code.name.monkey.retromusic.service.djia.BlockNarratorLlm
@@ -130,6 +134,7 @@ class DjSessionActivity : AppCompatActivity() {
     private val djVoiceElevenLabs by inject<DjVoiceElevenLabs>()
     private val djAdapter by inject<LlmDjAdapter>()
     private val statsRepository by inject<StatsRepository>()
+    private val repository by inject<Repository>()
     private val adapter = DjSessionAdapter()
     private var librarySongs: List<Song> = emptyList()
     private var mixBlocks: List<DjIaEngine.MixBlock> = emptyList()
@@ -156,6 +161,8 @@ class DjSessionActivity : AppCompatActivity() {
     }
     private var audioFeatures = emptyMap<Long, DjIaEngine.MixAudioFeatures>()
     private var rescuePlan: RescueSessionPlanner.RescuePlan? = null
+    /** Último mix calculado por la sesión, para guardarlo como playlist (DJ-B1/B2). */
+    private var currentMixResult: DjIaEngine.MixResult? = null
     /** IDs de deep cuts y throwbacks de la sesión actual (calculadas en [rebuild]). */
     private var deepCutIds: Set<Long> = emptySet()
     private var throwbackIds: Set<Long> = emptySet()
@@ -273,7 +280,52 @@ class DjSessionActivity : AppCompatActivity() {
             binding.btnNextBlock.isEnabled = mixBlocks.size > 1
             MusicPlayerRemote.openQueue(songs, 0, true)
         }
+        binding.btnSavePlaylist.setOnClickListener { saveMixToPlaylist() }
         rebuild()
+    }
+
+
+
+    /** DJ-B1/B2: guarda el mix actual como playlist persistente (nombre editable). */
+    private fun saveMixToPlaylist() {
+        val mix = currentMixResult ?: run {
+            showToast(R.string.dj_session_save_playlist_empty)
+            return
+        }
+        val error = SmartMixPlaylistBuilder.validateMixForPlaylist(mix)
+        if (error != null) {
+            showToast(error)
+            return
+        }
+        val defaultName = SmartMixPlaylistBuilder.defaultPlaylistName(mix)
+        val input = EditText(this).apply {
+            setText(defaultName)
+            setSelection(text.length)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_session_save_playlist_title)
+            .setMessage(R.string.dj_session_save_playlist_name)
+            .setView(input)
+            .setPositiveButton(R.string.dj_session_save_playlist_save) { _, _ ->
+                val name = input.text?.toString()?.trim().orEmpty()
+                lifecycleScope.launch {
+                    try {
+                        val playlistEntity = SmartMixPlaylistBuilder.buildPlaylistEntity(name, mix)
+                        val playlistId = withContext(Dispatchers.IO) {
+                            repository.createPlaylist(playlistEntity)
+                        }
+                        val songEntities = SmartMixPlaylistBuilder.buildSongEntities(mix.songs, playlistId)
+                        withContext(Dispatchers.IO) {
+                            repository.insertSongs(songEntities)
+                        }
+                        showToast(getString(R.string.dj_session_save_playlist_saved, name, songEntities.size))
+                    } catch (_: Exception) {
+                        showToast(R.string.dj_session_save_playlist_error)
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun onResume() {
@@ -496,6 +548,7 @@ class DjSessionActivity : AppCompatActivity() {
             }
             binding.btnPlay.isEnabled = result.songs.isNotEmpty()
             binding.btnNextBlock.isEnabled = result.blocks.size > 1
+            currentMixResult = result
 
             // DJ-D3: Sesión de rescate cuando la mezcla normal está vacía o muy corta
             // y hay biblioteca. Nunca se reproduce automáticamente; es una oferta explícita.
