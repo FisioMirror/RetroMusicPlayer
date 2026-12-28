@@ -27,8 +27,8 @@ object DjFreeTextParser {
     private val durationPatterns = listOf(
         Regex("(\\d+)\\s*(?:hora|horas|hr|hrs|h)\\b", RegexOption.IGNORE_CASE),
         Regex("(\\d+)\\s*(?:minuto|minutos|min|mins|m)\\b", RegexOption.IGNORE_CASE),
-        Regex("\\b(una|un|una)\s+hora\\b", RegexOption.IGNORE_CASE),
-        Regex("\\b(una|un)\s+hora\\b", RegexOption.IGNORE_CASE),
+        Regex("\\b(una|un|una)\\s+hora\\b", RegexOption.IGNORE_CASE),
+        Regex("\\b(una|un)\\s+hora\\b", RegexOption.IGNORE_CASE),
         Regex("\\bmedia\\s+hora\\b", RegexOption.IGNORE_CASE),
         Regex("\\b(30|treinta)\\s+minutos?\\b", RegexOption.IGNORE_CASE),
         Regex("\\b(45|cuarenta y cinco)\\s+minutos?\\b", RegexOption.IGNORE_CASE),
