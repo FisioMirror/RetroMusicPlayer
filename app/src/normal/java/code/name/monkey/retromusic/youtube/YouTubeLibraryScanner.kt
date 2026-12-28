@@ -30,7 +30,7 @@ import kotlin.coroutines.resume
  */
 object YouTubeLibraryScanner {
     const val SCAN_TIMEOUT_MS = 10_000L
-    const val RELATIVE_FOLDER = "${Environment.DIRECTORY_MUSIC}/RetroMusic/"
+    val RELATIVE_FOLDER = "${Environment.DIRECTORY_MUSIC}/RetroMusic/"
 
     /**
      * Publica [file] en la biblioteca.
