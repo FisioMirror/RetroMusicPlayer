@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- B6 — Traductor de letras LRC preservando timestamps (LyricsTranslator). -->
+    <string name="lyrics_action_translate">Traducir letra</string>
+    <string name="lyrics_action_translate_title">Traducir letra sincronizada</string>
+    <string name="lyrics_action_translate_lang">Idioma destino (ej: es, en, fr)</string>
+    <string name="lyrics_action_translate_saved">Letra traducida guardada</string>
+    <string name="lyrics_action_translate_error">No se pudo traducir la letra</string>
+
+    <!-- B4 — Desfase global de letras LRC (LrcOffsetAdjuster). -->
+    <string name="lyrics_action_adjust_offset">Ajustar desfase</string>
+    <string name="lyrics_action_adjust_offset_title">Ajustar desfase de letra sincronizada</string>
+    <string name="lyrics_action_adjust_offset_ms">Desfase en milisegundos (+ = adelantar, − = atrasar)</string>
+    <string name="lyrics_action_adjust_offset_saved">Desfase aplicado a la letra</string>
+    <string name="lyrics_action_adjust_offset_error">No se pudo aplicar el desfase</string>
+</resources>

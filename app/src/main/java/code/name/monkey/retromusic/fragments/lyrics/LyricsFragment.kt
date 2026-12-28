@@ -42,9 +42,11 @@ import code.name.monkey.retromusic.extensions.uri
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.MusicProgressViewUpdateHelper
+import code.name.monkey.retromusic.lyrics.LrcOffsetAdjuster
 import code.name.monkey.retromusic.lyrics.LrcView
 import code.name.monkey.retromusic.lyrics.provider.LyricsOrchestrator
 import code.name.monkey.retromusic.lyrics.provider.LyricsRemoteSearch
+import code.name.monkey.retromusic.lyrics.provider.LyricsTranslator
 import code.name.monkey.retromusic.lyrics.provider.ResolvedLyrics
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.model.Song
@@ -223,6 +225,8 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                 }
             }
             R.id.action_lyrics_candidates -> showCandidatePicker()
+            R.id.action_lyrics_translate -> translateLyrics()
+            R.id.action_lyrics_adjust_offset -> adjustLyricsOffset()
         }
         return false
     }
@@ -408,6 +412,66 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
             binding.noLyricsFound.isVisible = false
             binding.lyricsView.isVisible = true
             LyricsType.SYNCED_LYRICS
+        }
+    }
+
+    /** B6: traducir letra sincronizada preservando timestamps (LyricsTranslator). */
+    private fun translateLyrics() {
+        if (isVaultSong(song)) {
+            showVaultLyricsBlocked()
+            return
+        }
+        val currentLrc = syncedLyrics.takeIf { it.isNotBlank() }
+            ?: LyricUtil.getStringFromLrc(LyricUtil.getSyncedLyricsFile(song))
+            ?: LyricUtil.getEmbeddedSyncedLyrics(song)
+            ?: ""
+        if (currentLrc.isBlank()) {
+            showLyricsMessage(R.string.lyrics_candidates_empty)
+            return
+        }
+        var lang = "es"
+        materialDialog().show {
+            title(res = R.string.lyrics_action_translate_title)
+            input(
+                hintRes = R.string.lyrics_action_translate_lang,
+                prefill = "es",
+                inputType = InputType.TYPE_CLASS_TEXT
+            ) { _, text -> lang = text.toString() }
+            positiveButton(res = R.string.lyrics_action_translate) { _, _ ->
+                val translated = LyricsTranslator.translateLrc(currentLrc, lang)
+                editSyncedLyrics(lyrics = translated)
+            }
+            negativeButton(res = android.R.string.cancel)
+        }
+    }
+
+    /** B4: aplicar desfase global a la letra sincronizada (LrcOffsetAdjuster). */
+    private fun adjustLyricsOffset() {
+        if (isVaultSong(song)) {
+            showVaultLyricsBlocked()
+            return
+        }
+        val currentLrc = syncedLyrics.takeIf { it.isNotBlank() }
+            ?: LyricUtil.getStringFromLrc(LyricUtil.getSyncedLyricsFile(song))
+            ?: LyricUtil.getEmbeddedSyncedLyrics(song)
+            ?: ""
+        if (currentLrc.isBlank()) {
+            showLyricsMessage(R.string.lyrics_candidates_empty)
+            return
+        }
+        var offsetMs = 0L
+        materialDialog().show {
+            title(res = R.string.lyrics_action_adjust_offset_title)
+            input(
+                hintRes = R.string.lyrics_action_adjust_offset_ms,
+                prefill = "0",
+                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
+            ) { _, text -> offsetMs = text.toString().toLongOrNull() ?: 0L }
+            positiveButton(res = R.string.lyrics_action_adjust_offset) { _, _ ->
+                val adjusted = LrcOffsetAdjuster.applyOffset(currentLrc, offsetMs)
+                editSyncedLyrics(lyrics = adjusted)
+            }
+            negativeButton(res = android.R.string.cancel)
         }
     }
 
