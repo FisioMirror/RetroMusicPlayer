@@ -40,5 +40,6 @@ No se modificó el POC de YouTube ni se agregaron descargas de audio. No se agre
 
 - `network_metadata_enabled` (default `true`) permite desactivar solicitudes nuevas de metadatos, portadas e identificación desde ajustes avanzados. Es un control de metadatos online, no un corte global de todos los clientes HTTP.
 - `RecommendationsActivity` excluye contenido del baúl de candidatos y seeds online y bloquea acciones de editor/red para esas canciones; `AudioIdentifyActivity` aplica guards canónicos antes de identificar o abrir previews/editors.
+- `PreviewPlayer` bloquea URLs HTTP(S) cuando `network_metadata_enabled` está desactivado, incluso si el preview fue cargado antes del cambio; las URLs locales no se ven afectadas.
 - `PlaylistTransferPlanner` y `PlaylistDraftMatcher` usan un margen de ambigüedad de 5 puntos: coincidencias cercanas quedan en `NEEDS_REVIEW` para decisión manual.
 - No se agregaron OAuth, escritura remota en cuentas de streaming ni descargas de audio. Esos pasos siguen bloqueados hasta elegir proveedor y recibir autorización explícita.

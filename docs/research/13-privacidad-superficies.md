@@ -29,6 +29,8 @@ Este permiso no se confunde con los modos visuales `DISCREET`, `BALANCED` y `COM
 - `PendingTagQueueRepository` rechaza entradas del baúl al encolar y purga las entradas persistidas con rutas canónicas al cargar; `RecommendationsActivity`, `AudioIdentifyActivity`, `TagAutomationActivity`, `ArtistMismatchScanRepository` e `IdentifyRepository` aplican filtros canónicos equivalentes.
 - `backup_rules.xml` y `data_extraction_rules.xml` excluyen bases de playlists/reproducción/historial/contadores, cola de etiquetas, huellas/duplicados, undo, actividad y cachés de metadatos/voz DJ.
 - `PreferenceUtil.networkMetadataEnabled` y los guards de `CoverArtService`/`MetadataRepository` impiden nuevas solicitudes online de metadatos/portadas/identificación cuando el usuario desactiva la preferencia, conservando sólo caché local.
+- `IdentifyRepository` usa `isVaultIdentificationFile`: sin `Context` o ante un error de canonicalización bloquea la identificación en lugar de permitir la subida; las rutas del baúl se detectan aunque el archivo ya no exista.
+- `MetadataRepository` guarda el contexto y sus overloads tipados usan `isVaultMetadataSong`: detecta `VaultSong`/IDs sintéticos y rutas canónicas del baúl, con fallo cerrado si no puede verificar el contexto.
 
 ## Superficies que siguen pendientes
 
