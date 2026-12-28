@@ -11,8 +11,9 @@ import code.name.monkey.retromusic.util.PreferenceUtil
  * Default: C3 deshabilitado (opt-in via [PreferenceUtil.sceneAmbientEnabled]).
  * Si está deshabilitado, [currentVolumeFactor] devuelve 1.0f (sin atenuación).
  *
- * Integración pendiente: cablear `currentVolumeFactor()` en `CrossFadePlayer.setVolume`
- * y/o `AudioManagerPlayback` al validar en dispositivo (no verificable headless).
+ * Integración: cableado en `AmbientSceneRuntime.attach()` (MusicService) que aplica
+ * el factor a `CrossFadePlayer.ambientVolumeFactor` y `RetroExoPlayer.ambientVolumeFactor`.
+ * Validación en dispositivo pendiente.
  */
 class AmbientSceneController(private val context: Context) {
 
