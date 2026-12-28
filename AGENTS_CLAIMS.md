@@ -4,9 +4,14 @@
 
 | Archivo | Reclamado por | Desde | Para qué | Estado |
 |---------|--------------|-------|----------|--------|
-| | | | | |
+| `service/CrossFadePlayer.kt`, `service/AudioFader.kt`, `service/RetroExoPlayer.kt`, `service/MusicService.kt` (solo acciones/volumen), `service/scene/**`, `service/djia/**` (excepto lo que reclame otro), `activities/djia/**`, `service/loudness/**`, `service/sleep/**`, `dialogs/NowPlayingInsightDialog.kt`, `res/values/strings_dj_*.xml` | Lovable-DJ | 28-dic 03:45 UTC | Sección 5 (reproductor, audio y DJ IA): DJ-A1 marcadores reales en crossfade, C3 cablear AmbientSceneController, N10/G6 intención libre, DJ-B1/B2 guardar Smart Mix y «Más como esta», DJ-D1/N8 pesos aprendidos, G4 playlists inteligentes | 🚧 En curso |
+| `fragments/lyrics/**`, `lyrics/**`, `util/LyricUtil.kt`, `util/LrcUtils*`, `activities/LyricsActivity*`, `res/values/strings_lyrics_*.xml` | Lovable-Letras | 28-dic 03:45 UTC | Sección 2 (letras y traducción): B1–B6, N5. Respeta los guards de baúl que dejó Vibe (T13) | 🚧 En curso |
+| `activities/tageditor/**`, `service/metadata/**`, `service/tagclean/**`, renombrado H3, `res/values/strings_tags_*.xml` | Lovable-Tags | 28-dic 03:45 UTC | Sección 1 (editor de tags): A1, A2/C6, A3, A4, A5, A7, H3 | 🚧 En curso |
+| `fragments/stats/Stats*`, `fragments/stats/Wrapped*`, `repository/StatsRepository.kt`, `repository/ScrobbleRepository.kt`, `service/scrobble/**`, `db/RetroDatabase.kt` + migraciones Room (dueño único del salto 29→30), `res/values/strings_stats_*.xml` | Lovable-Stats | 28-dic 03:45 UTC | Sección 6 (estadísticas y scrobbling): D1/J1/J2 (`origin` en Room 29→30, incluye `analyzer_version` en `dj_audio_features` para DJ-A2), D2, D4/F5, E2/E3, E4, E5, D5b | 🚧 En curso |
 
 ---
+
+**Archivos compartidos (todos los agentes Lovable):** no editar `res/values/strings.xml`; cada área crea su `strings_<área>_*.xml`. Preferencias nuevas en un archivo propio del área en vez de `PreferenceUtil.kt` cuando sea posible. `MainModule.kt`, `AndroidManifest.xml`, menús compartidos y `PreferenceUtil.kt`: cambios mínimos y push inmediato (claim implícito de minutos). El script de subida aborta si el archivo cambió en remoto.
 
 ## Cómo usar
 
