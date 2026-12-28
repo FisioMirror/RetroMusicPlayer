@@ -26,7 +26,6 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
@@ -150,7 +149,7 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
             false // dejamos que la View procese también el long-press
         }
         binding.viewGestureZone.setOnLongClickListener {
-            findNavController().navigate(R.id.action_stats_to_vault)
+            mainActivity.requestOpenVault()
             true
         }
 

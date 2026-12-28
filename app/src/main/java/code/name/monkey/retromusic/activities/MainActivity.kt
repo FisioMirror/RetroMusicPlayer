@@ -148,7 +148,7 @@ class MainActivity : AbsCastActivity() {
     }
 
     /** Autoriza toda apertura del baúl, incluido el comando de voz y intents externos. */
-    private fun requestOpenVault() {
+    internal fun requestOpenVault() {
         val authorization = DjAssistantPolicy.authorize(
             DjActionRequest(DjAction.OPEN_VAULT),
             DjAssistantContextStore.snapshot()

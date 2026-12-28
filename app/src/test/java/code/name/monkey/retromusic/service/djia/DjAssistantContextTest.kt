@@ -118,6 +118,21 @@ class DjAssistantContextTest {
     }
 
     @Test
+    fun abrirBaulConPistaPrivadaTambienRequiereConfirmacion() {
+        val vaultTrack = DjTrackContext(1_000_000_000_001L, "Privado", "Privado", true)
+        val request = DjActionRequest(DjAction.OPEN_VAULT, track = vaultTrack)
+
+        assertEquals(
+            DjAuthorization.CONFIRMATION_REQUIRED,
+            DjAssistantPolicy.authorize(request, DjAssistantContext(vaultUnlocked = false))
+        )
+        assertEquals(
+            DjAuthorization.ALLOWED,
+            DjAssistantPolicy.authorize(request, DjAssistantContext(vaultUnlocked = true))
+        )
+    }
+
+    @Test
     fun metadataOnlinePublicaRespetaAutorizacion() {
         val request = DjActionRequest(DjAction.NETWORK_METADATA)
 
