@@ -15,6 +15,7 @@
  */
 package code.name.monkey.retromusic.service.tasks
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -219,13 +220,15 @@ class TaskHandle internal constructor(
 
     /**
      * Llamar dentro de los bucles de copia/lectura de tareas pausables.
-     * Bloquea mientras está en pausa y lanza [TaskCancelledException] si se canceló.
+     * Bloquea mientras está en pausa y lanza [TaskCancelledException] si se canceló o
+     * [CancellationException] si la tarea se completó o falló externamente.
      */
     suspend fun awaitActive() {
         while (paused && !cancelled && !finished) {
             delay(100)
         }
         if (cancelled) throw TaskCancelledException()
+        if (finished) throw CancellationException("Tarea finalizada")
     }
 
     fun complete(detail: String = "") {

@@ -13,6 +13,7 @@
  */
 package code.name.monkey.retromusic.service.tasks
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -185,25 +186,41 @@ class TaskCenterTest {
     }
 
     @Test
-    fun awaitActive_noBloqueaAlCompletarMientrasPausado() = runBlocking {
+    fun awaitActive_noContinúaAlCompletarMientrasPausado() = runBlocking {
         val handle = track(TaskCenter.start(TaskKind.DOWNLOAD, "Pausable", canPause = true))
         TaskCenter.togglePause(handle.id)
-        val job = launch { handle.awaitActive() }
+        var continued = false
+        val job = launch {
+            try {
+                handle.awaitActive()
+                continued = true
+            } catch (_: CancellationException) {
+            }
+        }
         delay(150)
         handle.complete()
         withTimeout(2_000) { job.join() }
+        assertFalse(continued)
         assertFalse(handle.isActive)
         assertFalse(handle.isPaused)
     }
 
     @Test
-    fun awaitActive_noBloqueaAlFallarMientrasPausado() = runBlocking {
+    fun awaitActive_noContinúaAlFallarMientrasPausado() = runBlocking {
         val handle = track(TaskCenter.start(TaskKind.ANALYSIS, "Pausable", canPause = true))
         TaskCenter.togglePause(handle.id)
-        val job = launch { handle.awaitActive() }
+        var continued = false
+        val job = launch {
+            try {
+                handle.awaitActive()
+                continued = true
+            } catch (_: CancellationException) {
+            }
+        }
         delay(150)
         handle.fail("error")
         withTimeout(2_000) { job.join() }
+        assertFalse(continued)
         assertFalse(handle.isActive)
         assertFalse(handle.isPaused)
     }
