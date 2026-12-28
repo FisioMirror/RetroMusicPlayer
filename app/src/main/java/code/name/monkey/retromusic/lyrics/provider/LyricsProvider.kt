@@ -23,7 +23,11 @@ data class LyricsResult(
     /** Letra sincronizada en formato LRC ([mm:ss.SSS]texto). */
     val synced: String?,
     /** Fuente que la proporcionó. */
-    val source: LyricsSource
+    val source: LyricsSource,
+    /** B5 — Traducción LRC entregada por la fuente (NetEase `tlyric`), si existe. */
+    val translation: String? = null,
+    /** N5 — Romanización LRC entregada por la fuente (NetEase `romalrc`), si existe. */
+    val romanized: String? = null
 )
 
 /** Fuente de letras. */

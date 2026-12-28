@@ -170,8 +170,10 @@ class LyricsProviderTest {
         val result = runBlocking { provider.fetch(song(id = 123L), "A", "B", null, null) }
 
         assertEquals("fuente NETEASE", LyricsSource.NETEASE, result.source)
-        assertEquals("plain original", "[00:00.000]Letra original", result.plain)
-        assertEquals("synced traducida", "[00:00.000]Letra traducida", result.synced)
+        // B5 (fix 28-dic): lrc = original sincronizada, tlyric = traducción (antes estaban cruzadas).
+        assertEquals("plain sin marcas", "Letra original", result.plain)
+        assertEquals("synced original", "[00:00.000]Letra original", result.synced)
+        assertEquals("traducción aparte", "[00:00.000]Letra traducida", result.translation)
     }
 
     @Test
