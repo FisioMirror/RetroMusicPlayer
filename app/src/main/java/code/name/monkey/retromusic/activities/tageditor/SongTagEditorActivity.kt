@@ -81,6 +81,14 @@ import com.google.android.material.shape.MaterialShapeDrawable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import code.name.monkey.retromusic.service.metadata.ConfidenceReport
+import code.name.monkey.retromusic.service.metadata.LocalTrackInfo
+import code.name.monkey.retromusic.service.metadata.MatchConfidence
+import code.name.monkey.retromusic.service.metadata.MatchConfidencePrefs
+import code.name.monkey.retromusic.service.metadata.MatchSignalsFactory
+import code.name.monkey.retromusic.service.metadata.SiblingInfo
 import org.jaudiotagger.tag.FieldKey
 import org.koin.android.ext.android.inject
 import java.io.File
@@ -549,7 +557,17 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 val error = result.error ?: getString(R.string.identify_no_match)
                 showToast(getString(R.string.identify_error, error), Toast.LENGTH_LONG)
             } else {
-                showResultDialog(identifyRepository.enrichCandidate(result.track!!))
+                val enriched = identifyRepository.enrichCandidate(result.track!!)
+                val report = confidenceFor(
+                    fingerprintScore = enriched.score,
+                    candidateTitle = enriched.title,
+                    candidateArtist = enriched.artist,
+                    candidateAlbum = enriched.album,
+                    candidateDurationSeconds = enriched.durationSeconds.takeIf { it > 0 },
+                    hasCover = enriched.coverUrl != null,
+                    hasSyncedLyrics = null
+                )
+                showResultDialog(enriched, report)
             }
         }
     }
@@ -613,7 +631,51 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             .colorButtons()
     }
 
-    private fun showResultDialog(track: IdentifiedTrack) {
+    /**
+     * A2/C6 — Score combinado para un candidato: huella + texto + duración + hermanos de
+     * carpeta (álbum) + nombre de carpeta + portada/letra. Lee los campos en el hilo
+     * principal y el resto (duración real, hermanos) en IO.
+     */
+    private suspend fun confidenceFor(
+        fingerprintScore: Float?,
+        candidateTitle: String?,
+        candidateArtist: String?,
+        candidateAlbum: String?,
+        candidateDurationSeconds: Int?,
+        hasCover: Boolean?,
+        hasSyncedLyrics: Boolean?
+    ): ConfidenceReport {
+        val localTitle = binding.songText.text?.toString()
+        val localArtist = binding.artistText.text?.toString()
+        val localAlbum = binding.albumText.text?.toString()
+        val path = currentSongPath().orEmpty()
+        return withContext(Dispatchers.IO) {
+            val siblings = try {
+                // songsByFilePath es por ruta exacta: se filtra la biblioteca por carpeta padre.
+                val parent = File(path).parent
+                if (parent == null) emptyList() else songRepository.songs()
+                    .filter { File(it.data).parent == parent }
+                    .map { SiblingInfo(it.data, it.albumName) }
+            } catch (e: Exception) {
+                emptyList()
+            }
+            MatchConfidence.score(
+                MatchSignalsFactory.build(
+                    local = LocalTrackInfo(path, localTitle, localArtist, localAlbum, currentDurationSeconds()),
+                    fingerprintScore = fingerprintScore,
+                    candidateTitle = candidateTitle,
+                    candidateArtist = candidateArtist,
+                    candidateAlbum = candidateAlbum,
+                    candidateDurationSeconds = candidateDurationSeconds,
+                    siblings = siblings,
+                    hasCover = hasCover,
+                    hasSyncedLyrics = hasSyncedLyrics
+                )
+            )
+        }
+    }
+
+    private fun showResultDialog(track: IdentifiedTrack, report: ConfidenceReport? = null) {
         val title = track.title ?: "?"
         val artist = track.artist ?: "?"
         val album = track.album ?: "?"
@@ -633,16 +695,25 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             getString(R.string.identify_result, artist, album, track.score.toInt()) +
                 "\n$title"
         }
+        val threshold = MatchConfidencePrefs.threshold(this)
+        val fullMsg = if (report != null) msg + "\n\n" + ConfidenceUi.describe(this, report, threshold) else msg
+        val passes = report?.passes(threshold) ?: true
         if (artistMismatch) {
             lifecycleScope.launch { recordActivity(AppActivityKind.ARTIST_MISMATCH_SUGGESTED) }
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.identify_title)
-            .setMessage(msg)
+            .setMessage(fullMsg)
             .setNegativeButton(R.string.action_cancel, null)
+            .setNeutralButton(R.string.tag_confidence_threshold_button) { _, _ ->
+                ConfidenceUi.showThresholdDialog(this) { showResultDialog(track, report) }
+            }
             .setPositiveButton(
-                if (artistMismatch) R.string.identify_artist_mismatch_apply
-                else R.string.identify_apply
+                when {
+                    artistMismatch -> R.string.identify_artist_mismatch_apply
+                    !passes -> R.string.tag_confidence_apply_anyway
+                    else -> R.string.identify_apply
+                }
             ) { _, _ ->
                 binding.songText.setText(title)
                 binding.artistText.setText(artist)
@@ -831,12 +902,25 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 found.album,
                 duration
             )
+            val report = confidenceFor(
+                fingerprintScore = null,
+                candidateTitle = found.title,
+                candidateArtist = found.artist,
+                candidateAlbum = found.album,
+                candidateDurationSeconds = null,
+                hasCover = found.coverUrl != null,
+                hasSyncedLyrics = lyrics?.let { MatchSignalsFactory.looksSynced(it.first) }
+            )
             progress.dismiss()
-            showMetadataDialog(found, lyrics)
+            showMetadataDialog(found, lyrics, report)
         }
     }
 
-    private fun showMetadataDialog(metadata: TrackMetadata, lyrics: Pair<String, Boolean>?) {
+    private fun showMetadataDialog(
+        metadata: TrackMetadata,
+        lyrics: Pair<String, Boolean>?,
+        report: ConfidenceReport? = null
+    ) {
         val foundTitle = metadata.title ?: "?"
         val foundArtist = metadata.artist ?: "?"
         val foundAlbum = metadata.album ?: "?"
@@ -855,12 +939,22 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             foundArtist,
             foundAlbum
         ) + "\n$foundTitle$lyricsInfo$coverInfo"
+        val threshold = MatchConfidencePrefs.threshold(this)
+        val fullMessage = if (report != null) {
+            message + "\n\n" + ConfidenceUi.describe(this, report, threshold)
+        } else {
+            message
+        }
+        val passes = report?.passes(threshold) ?: true
 
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.metadata_title)
-            .setMessage(message)
+            .setMessage(fullMessage)
             .setNegativeButton(R.string.action_cancel, null)
-            .setPositiveButton(R.string.metadata_apply) { _, _ ->
+            .setNeutralButton(R.string.tag_confidence_threshold_button) { _, _ ->
+                ConfidenceUi.showThresholdDialog(this) { showMetadataDialog(metadata, lyrics, report) }
+            }
+            .setPositiveButton(if (passes) R.string.metadata_apply else R.string.tag_confidence_apply_anyway) { _, _ ->
                 applyMetadata(metadata, lyrics)
             }
             .show()

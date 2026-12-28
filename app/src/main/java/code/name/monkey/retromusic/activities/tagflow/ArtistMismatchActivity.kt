@@ -16,6 +16,8 @@ package code.name.monkey.retromusic.activities.tagflow
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -34,6 +36,8 @@ import code.name.monkey.retromusic.repository.AppActivityRepository
 import code.name.monkey.retromusic.repository.ArtistMismatchScanRepository
 import code.name.monkey.retromusic.service.tagflow.ArtistMismatch
 import code.name.monkey.retromusic.repository.Repository
+import code.name.monkey.retromusic.repository.SongRepository
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -58,6 +62,7 @@ class ArtistMismatchActivity : AppCompatActivity() {
     private val scanRepository by inject<ArtistMismatchScanRepository>()
     private val repository by inject<Repository>()
     private val appActivityRepository by inject<AppActivityRepository>()
+    private val songRepository by inject<SongRepository>()
 
     private val adapter = ArtistMismatchAdapter()
     private var scanJob: kotlinx.coroutines.Job? = null
@@ -204,6 +209,61 @@ class ArtistMismatchActivity : AppCompatActivity() {
         updateEmptyState()
     }
 
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(Menu.NONE, MENU_DISMISSED, Menu.NONE, R.string.artist_mismatch_dismissed_menu)
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == MENU_DISMISSED) {
+            showDismissed()
+            return true
+        }
+        return super.onOptionsItemSelected(item)
+    }
+
+    /**
+     * A2 — Vista «Descartadas»: lista los rechazos persistidos y permite deshacerlos para que
+     * vuelvan a aparecer en el próximo escaneo. No escribe tags.
+     */
+    private fun showDismissed() {
+        lifecycleScope.launch {
+            val entries = withContext(Dispatchers.IO) {
+                scanRepository.dismissedIds().map { id ->
+                    val song = runCatching { songRepository.song(id) }.getOrNull()
+                    val label = if (song != null && song.id == id) {
+                        "${song.title} — ${song.artistName}"
+                    } else {
+                        getString(R.string.artist_mismatch_dismissed_missing, id)
+                    }
+                    id to label
+                }.sortedBy { it.second.lowercase() }
+            }
+            if (entries.isEmpty()) {
+                showToast(R.string.artist_mismatch_dismissed_empty)
+                return@launch
+            }
+            val checked = BooleanArray(entries.size)
+            MaterialAlertDialogBuilder(this@ArtistMismatchActivity)
+                .setTitle(getString(R.string.artist_mismatch_dismissed_title, entries.size))
+                .setMultiChoiceItems(entries.map { it.second }.toTypedArray(), checked) { _, which, isChecked ->
+                    checked[which] = isChecked
+                }
+                .setNegativeButton(R.string.action_cancel, null)
+                .setNeutralButton(R.string.artist_mismatch_dismissed_restore_all) { _, _ ->
+                    entries.forEach { scanRepository.undismiss(it.first) }
+                    showToast(getString(R.string.artist_mismatch_dismissed_restored, entries.size))
+                }
+                .setPositiveButton(R.string.artist_mismatch_dismissed_restore) { _, _ ->
+                    val selected = entries.filterIndexed { index, _ -> checked[index] }
+                    selected.forEach { scanRepository.undismiss(it.first) }
+                    showToast(getString(R.string.artist_mismatch_dismissed_restored, selected.size))
+                }
+                .show()
+        }
+    }
+
     private fun finishWithSummary() {
         if (appliedCount > 0) {
             showToast(getString(R.string.artist_mismatch_summary, appliedCount), Toast.LENGTH_LONG)
@@ -233,6 +293,7 @@ class ArtistMismatchActivity : AppCompatActivity() {
 
     companion object {
         const val TAG = "ArtistMismatchActivity"
+        private const val MENU_DISMISSED = 0x41D1
 
         /** IDs de canciones a revisar; si falta o está vacía, se escanea toda la biblioteca. */
         internal const val EXTRA_SONG_IDS = "code.name.monkey.retromusic.EXTRA_SONG_IDS"

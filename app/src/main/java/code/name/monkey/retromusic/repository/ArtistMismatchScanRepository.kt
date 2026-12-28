@@ -59,6 +59,9 @@ class ArtistMismatchScanRepository(
     /** Revierte un rechazo anterior, si el usuario quiere volver a revisarla. */
     fun undismiss(songId: Long) = dismissStore.undismiss(songId)
 
+    /** IDs descartados hasta ahora (para la vista «Descartadas» y su deshacer). */
+    fun dismissedIds(): Set<Long> = dismissStore.songIds
+
     /**
      * Identifica [songs] una a una y devuelve las discrepancias de artista encontradas.
      *

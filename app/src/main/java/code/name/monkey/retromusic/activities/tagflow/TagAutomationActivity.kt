@@ -45,6 +45,12 @@ import code.name.monkey.retromusic.service.tagflow.TagSnapshotCapture
 import code.name.monkey.retromusic.service.tagflow.TagSnapshotStore
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import code.name.monkey.retromusic.service.metadata.ConfidenceReport
+import code.name.monkey.retromusic.service.metadata.LocalTrackInfo
+import code.name.monkey.retromusic.service.metadata.MatchConfidence
+import code.name.monkey.retromusic.service.metadata.MatchConfidencePrefs
+import code.name.monkey.retromusic.service.metadata.MatchSignalsFactory
+import code.name.monkey.retromusic.service.metadata.SiblingInfo
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.retromusic.util.MusicUtil
@@ -77,6 +83,8 @@ class TagAutomationActivity : AppCompatActivity() {
     private var rows: List<AutomationRow> = emptyList()
     private var currentRowIndex = 0
     private var semiMode = false
+    /** A2/C6: score combinado por canción del último armado de propuestas. */
+    private val confidenceReports = HashMap<Long, ConfidenceReport>()
     private var pendingSafPairs: List<Pair<Uri, File>> = emptyList()
     private var pendingSafProposals: List<TagAutomationProposal> = emptyList()
     private var previousUndoSnapshots: List<TagSnapshot> = emptyList()
@@ -214,6 +222,11 @@ class TagAutomationActivity : AppCompatActivity() {
                         proposals.take(5).joinToString("\n\n", transform = ::proposalPreview)
                 )
                 .setNegativeButton(R.string.action_cancel, null)
+                .setNeutralButton(R.string.tag_confidence_threshold_button) { _, _ ->
+                    code.name.monkey.retromusic.activities.tageditor.ConfidenceUi.showThresholdDialog(this@TagAutomationActivity) {
+                        showAutomaticResult(scanRows, threshold)
+                    }
+                }
                 .setPositiveButton(R.string.tag_automation_apply) { _, _ ->
                     applyProposals(proposals)
                 }
@@ -266,6 +279,15 @@ class TagAutomationActivity : AppCompatActivity() {
         threshold: Float
     ): List<TagAutomationProposal> {
         val proposals = mutableListOf<TagAutomationProposal>()
+        // A2/C6: hermanos de carpeta con su mejor candidato, para la señal «álbum en la carpeta».
+        val siblings = scanRows.map { row ->
+            SiblingInfo(
+                path = row.song.data,
+                album = row.song.albumName,
+                candidateAlbum = TagAutomationPlanner.bestCandidate(row.candidates, threshold)?.album
+            )
+        }
+        val confidenceThreshold = MatchConfidencePrefs.threshold(this)
         for (row in scanRows) {
             val proposal = TagAutomationPlanner.proposal(
                 songId = row.song.id,
@@ -286,6 +308,18 @@ class TagAutomationActivity : AppCompatActivity() {
                             proposal.track.artist.orEmpty(),
                             proposal.track.score.toInt()
                         )
+                    )
+                )
+                continue
+            }
+            val report = confidenceReport(row.song, proposal.track, siblings)
+            confidenceReports[row.song.id] = report
+            if (!report.passes(confidenceThreshold)) {
+                // Score combinado bajo: no se aplica solo; queda en pendientes para revisión.
+                pendingTags.enqueue(
+                    PendingTagItem.from(
+                        row.song,
+                        getString(R.string.tag_confidence_pending_reason, report.score, confidenceThreshold)
                     )
                 )
                 continue
@@ -446,6 +480,30 @@ class TagAutomationActivity : AppCompatActivity() {
         }
     }
 
+    /** A2/C6 — Score combinado de un candidato frente a la canción y sus hermanos de carpeta. */
+    private fun confidenceReport(
+        song: Song,
+        track: IdentifiedTrack,
+        siblings: List<SiblingInfo>
+    ): ConfidenceReport = MatchConfidence.score(
+        MatchSignalsFactory.build(
+            local = LocalTrackInfo(
+                path = song.data,
+                title = song.title,
+                artist = song.artistName,
+                album = song.albumName,
+                durationSeconds = (song.duration / 1000L).toInt().takeIf { it > 0 }
+            ),
+            fingerprintScore = track.score.takeIf { track.source != "NVIDIA AI" },
+            candidateTitle = track.title,
+            candidateArtist = track.artist,
+            candidateAlbum = track.album,
+            candidateDurationSeconds = track.durationSeconds.takeIf { it > 0 },
+            siblings = siblings,
+            hasCover = track.coverUrl != null
+        )
+    )
+
     private fun proposalPreview(proposal: TagAutomationProposal): String {
         val row = rows.firstOrNull { it.song.id == proposal.songId }
         val changes = proposal.fields.map { (field, value) ->
@@ -454,7 +512,10 @@ class TagAutomationActivity : AppCompatActivity() {
             val shownValue = value.ifEmpty { getString(R.string.batch_tag_empty_value) }
             "${field.name}: $shownPrevious → $shownValue"
         }
-        return proposal.songTitle + "\n    " + changes.joinToString("\n    ")
+        val score = confidenceReports[proposal.songId]
+            ?.let { " · " + getString(R.string.tag_confidence_preview_score, it.score) }
+            .orEmpty()
+        return proposal.songTitle + score + "\n    " + changes.joinToString("\n    ")
     }
 
     private fun confirmProposal(proposal: TagAutomationProposal) {
