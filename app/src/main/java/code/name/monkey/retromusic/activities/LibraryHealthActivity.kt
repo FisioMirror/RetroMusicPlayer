@@ -13,14 +13,13 @@ import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.service.djia.LibraryHealthAnalyzer
-import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import code.name.monkey.retromusic.util.filterPublicLibraryHealthSongs
 import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
-import java.io.File
 
 /** DJ-D2 — scanner adicional de solo lectura, priorizado por severidad. */
 class LibraryHealthActivity : AppCompatActivity() {
@@ -61,11 +60,7 @@ class LibraryHealthActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val songs = withContext(Dispatchers.IO) {
-                    songRepository.songs().filterNot { song ->
-                        runCatching {
-                            VaultCryptoStore.isVaultFile(applicationContext, File(song.data))
-                        }.getOrDefault(false)
-                    }
+                    filterPublicLibraryHealthSongs(songRepository.songs(), applicationContext)
                 }
                 val report = LibraryHealthAnalyzer.analyzeLibrary(applicationContext, songs)
 
@@ -90,9 +85,9 @@ class LibraryHealthActivity : AppCompatActivity() {
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 progressBar.visibility = View.GONE
-                tvStatus.text = getString(R.string.library_health_error, e.message ?: "?")
+                tvStatus.text = getString(R.string.library_health_analysis_error)
             }
         }
     }

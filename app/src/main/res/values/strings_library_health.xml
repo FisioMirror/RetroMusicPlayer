@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_health_analysis_error">No se pudo completar el análisis de la biblioteca.</string>
+    <string name="library_health_read_error_generic">El archivo no se puede leer.</string>
+</resources>

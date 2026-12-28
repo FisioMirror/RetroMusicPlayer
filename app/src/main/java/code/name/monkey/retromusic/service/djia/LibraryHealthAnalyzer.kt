@@ -6,7 +6,7 @@ import android.media.MediaMetadataRetriever
 import android.util.Log
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.model.Song
-import code.name.monkey.retromusic.service.vault.isVaultContent
+import code.name.monkey.retromusic.util.filterPublicLibraryHealthSongs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -54,7 +54,7 @@ object LibraryHealthAnalyzer {
     suspend fun analyzeLibrary(context: Context, songs: List<Song>): HealthReport =
         withContext(Dispatchers.IO) {
             val issues = mutableListOf<HealthIssue>()
-            val publicSongs = songs.filterNot { it.isVaultContent() }
+            val publicSongs = filterPublicLibraryHealthSongs(songs, context)
             for (song in publicSongs) {
                 currentCoroutineContext().ensureActive()
                 try {
@@ -153,7 +153,7 @@ object LibraryHealthAnalyzer {
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             issues.add(
                 HealthIssue(
                     songId = song.id,
@@ -162,10 +162,7 @@ object LibraryHealthAnalyzer {
                     filePath = song.data,
                     type = IssueType.CORRUPTED,
                     severity = Severity.CRITICAL,
-                    detail = context.getString(
-                        R.string.library_health_detail_read_error,
-                        e.message ?: "?"
-                    )
+                    detail = context.getString(R.string.library_health_read_error_generic)
                 )
             )
         } finally {
