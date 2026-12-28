@@ -101,6 +101,40 @@ class PendingTagQueueRepositoryTest {
         assertFalse(queueFile.readText().contains("Privada"))
     }
 
+    @Test
+    fun recordFailurePersisteBackoffYNoSeReiniciaAlReencolar() = runBlocking {
+        val now = 1_700_000_100_000L
+        repository.enqueue(item(songId = 1L))
+
+        val failed = repository.recordFailure(1L, "sin coincidencia", now)
+
+        assertEquals(1, failed?.attemptCount)
+        assertEquals(now + 60_000L, failed?.nextAttemptAt)
+        repository.enqueue(item(songId = 1L).copy(lastError = "otro error"))
+        val persisted = PendingTagQueueRepository(RuntimeEnvironment.getApplication())
+            .snapshot()
+            .single()
+        assertEquals(1, persisted.attemptCount)
+        assertEquals(now + 60_000L, persisted.nextAttemptAt)
+        assertEquals("otro error", persisted.lastError)
+        assertEquals(emptyList<Long>(), repository.dueSnapshot(now + 59_999L).map { it.songId })
+        assertEquals(listOf(1L), repository.dueSnapshot(now + 60_000L).map { it.songId })
+    }
+
+    @Test
+    fun resetBackoffPermiteReintentarYConservaIntentos() = runBlocking {
+        val now = 1_700_000_100_000L
+        repository.enqueue(item(songId = 1L))
+        repository.recordFailure(1L, "fallo", now)
+
+        assertTrue(repository.resetBackoff(1L))
+
+        val reset = repository.snapshot().single()
+        assertEquals(1, reset.attemptCount)
+        assertEquals(0L, reset.nextAttemptAt)
+        assertEquals(listOf(1L), repository.dueSnapshot(now).map { it.songId })
+    }
+
     private fun item(songId: Long) = PendingTagItem(
         songId = songId,
         path = "/music/$songId.mp3",

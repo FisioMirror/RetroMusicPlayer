@@ -26,7 +26,10 @@ data class PendingTagItem(
     val artist: String,
     val album: String,
     val queuedAt: Long,
-    val lastError: String? = null
+    val lastError: String? = null,
+    val durationSeconds: Int? = null,
+    val attemptCount: Int = 0,
+    val nextAttemptAt: Long = 0L
 ) {
     companion object {
         fun from(song: Song, error: String? = null): PendingTagItem = PendingTagItem(
@@ -36,7 +39,8 @@ data class PendingTagItem(
             artist = song.artistName,
             album = song.albumName,
             queuedAt = System.currentTimeMillis(),
-            lastError = error
+            lastError = error,
+            durationSeconds = song.duration.takeIf { it > 0 }?.div(1000L)?.toInt()
         )
     }
 }
@@ -65,7 +69,13 @@ class PendingTagQueueRepository(context: Context) {
             val current = loadLocked()
             val index = current.indexOfFirst { it.songId == item.songId }
             if (index >= 0) {
-                current[index] = item.copy(queuedAt = current[index].queuedAt)
+                val previous = current[index]
+                current[index] = item.copy(
+                    queuedAt = previous.queuedAt,
+                    attemptCount = previous.attemptCount,
+                    nextAttemptAt = previous.nextAttemptAt,
+                    durationSeconds = item.durationSeconds ?: previous.durationSeconds
+                )
                 saveLocked(current)
                 return@withLock false
             }
@@ -84,6 +94,46 @@ class PendingTagQueueRepository(context: Context) {
             removed
         }
     }
+
+    suspend fun recordFailure(
+        songId: Long,
+        error: String?,
+        now: Long = System.currentTimeMillis()
+    ): PendingTagItem? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val current = loadLocked()
+            val index = current.indexOfFirst { it.songId == songId }
+            if (index < 0) return@withLock null
+            val previous = current[index]
+            val attempt = previous.attemptCount.coerceAtLeast(0) + 1
+            val updated = previous.copy(
+                lastError = error,
+                attemptCount = attempt,
+                nextAttemptAt = now + PendingTagRetryPolicy.backoffDelayMs(attempt)
+            )
+            current[index] = updated
+            saveLocked(current)
+            updated
+        }
+    }
+
+    suspend fun resetBackoff(songId: Long): Boolean = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val current = loadLocked()
+            val index = current.indexOfFirst { it.songId == songId }
+            if (index < 0) return@withLock false
+            current[index] = current[index].copy(nextAttemptAt = 0L)
+            saveLocked(current)
+            true
+        }
+    }
+
+    suspend fun dueSnapshot(now: Long = System.currentTimeMillis()): List<PendingTagItem> =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                loadLocked().filter { it.nextAttemptAt <= now }.sortedBy { it.queuedAt }
+            }
+        }
 
     suspend fun snapshot(): List<PendingTagItem> = withContext(Dispatchers.IO) {
         mutex.withLock { loadLocked().sortedBy { it.queuedAt } }

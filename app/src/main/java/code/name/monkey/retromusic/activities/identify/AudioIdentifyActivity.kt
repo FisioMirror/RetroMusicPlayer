@@ -33,6 +33,8 @@ import code.name.monkey.retromusic.repository.IdentifyRepository
 import code.name.monkey.retromusic.repository.IdentifyResult
 import code.name.monkey.retromusic.repository.PendingTagItem
 import code.name.monkey.retromusic.repository.PendingTagQueueRepository
+import code.name.monkey.retromusic.repository.PendingTagRetryMatch
+import code.name.monkey.retromusic.repository.PendingTagRetryPolicy
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
 import code.name.monkey.retromusic.service.djia.DjSurface
@@ -75,7 +77,8 @@ class AudioIdentifyActivity : AppCompatActivity() {
                 previewTrack(result.title, result.artist)
             }
         },
-        onDismiss = { result -> confirmRemovePending(result) }
+        onDismiss = { result -> confirmRemovePending(result) },
+        onRetry = { result -> result.songId?.let(::retryPending) }
     )
     private var scanJob: Job? = null
 
@@ -305,17 +308,28 @@ class AudioIdentifyActivity : AppCompatActivity() {
             incomplete(song.albumName)
     }
 
-    private fun openTagEditor(songId: Long) {
+    private fun openTagEditor(
+        songId: Long,
+        suggestedTitle: String? = null,
+        suggestedArtist: String? = null,
+        suggestedAlbum: String? = null,
+        suggestedGenre: String? = null,
+        suggestedYear: Int? = null
+    ) {
         if (VaultSong.isVaultId(songId)) {
             showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
             return
         }
-        startActivity(
-            Intent(this, SongTagEditorActivity::class.java).putExtra(
-                AbsTagEditorActivity.EXTRA_ID,
-                songId
-            )
+        val intent = Intent(this, SongTagEditorActivity::class.java).putExtra(
+            AbsTagEditorActivity.EXTRA_ID,
+            songId
         )
+        suggestedTitle?.let { intent.putExtra("extra_suggested_title", it) }
+        suggestedArtist?.let { intent.putExtra("extra_suggested_artist", it) }
+        suggestedAlbum?.let { intent.putExtra("extra_suggested_album", it) }
+        suggestedGenre?.let { intent.putExtra("extra_suggested_genre", it) }
+        suggestedYear?.let { intent.putExtra("extra_suggested_year", it) }
+        startActivity(intent)
     }
 
     /**
@@ -390,6 +404,114 @@ class AudioIdentifyActivity : AppCompatActivity() {
         }
     }
 
+    private fun retryPending(songId: Long) {
+        if (VaultSong.isVaultId(songId)) {
+            showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
+            return
+        }
+        if (!PreferenceUtil.networkMetadataEnabled) {
+            showToast(R.string.network_metadata_disabled, Toast.LENGTH_LONG)
+            return
+        }
+        lifecycleScope.launch {
+            try {
+                val pending = withContext(Dispatchers.IO) {
+                    pendingTags.snapshot().firstOrNull { it.songId == songId }
+                }
+                if (pending == null) {
+                    showToast(R.string.identify_pending_removed, Toast.LENGTH_SHORT)
+                    showPendingQueue()
+                    return@launch
+                }
+                if (VaultCryptoStore.isVaultPath(this@AudioIdentifyActivity, pending.path)) {
+                    showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
+                    return@launch
+                }
+                val remainingMs = pending.nextAttemptAt - System.currentTimeMillis()
+                if (remainingMs > 0L) {
+                    showToast(
+                        getString(
+                            R.string.identify_pending_retry_wait,
+                            (remainingMs + 999L) / 1000L
+                        ),
+                        Toast.LENGTH_LONG
+                    )
+                    return@launch
+                }
+                binding.tvStatus.text = getString(
+                    R.string.identify_pending_retrying,
+                    pending.title
+                )
+                val matches = withContext(Dispatchers.IO) {
+                    val candidates = covers.searchTrackCandidates(pending.title, pending.artist)
+                    PendingTagRetryPolicy.rank(
+                        title = pending.title,
+                        artist = pending.artist,
+                        localDurationSeconds = pending.durationSeconds,
+                        candidates = candidates
+                    )
+                }
+                if (matches.isEmpty()) {
+                    withContext(Dispatchers.IO) {
+                        pendingTags.recordFailure(
+                            songId,
+                            getString(R.string.identify_pending_retry_no_match)
+                        )
+                    }
+                    showPendingQueue()
+                    showToast(R.string.identify_pending_retry_no_match, Toast.LENGTH_LONG)
+                    return@launch
+                }
+                withContext(Dispatchers.IO) { pendingTags.resetBackoff(songId) }
+                showRetryCandidates(pending, matches)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                withContext(Dispatchers.IO) {
+                    pendingTags.recordFailure(
+                        songId,
+                        getString(R.string.identify_pending_retry_error)
+                    )
+                }
+                showPendingQueue()
+                showToast(R.string.identify_pending_retry_error, Toast.LENGTH_LONG)
+            }
+        }
+    }
+
+    private fun showRetryCandidates(
+        pending: PendingTagItem,
+        matches: List<PendingTagRetryMatch>
+    ) {
+        val labels = matches.map { match ->
+            val candidate = match.candidate
+            getString(
+                R.string.identify_pending_retry_candidate,
+                candidate.title ?: pending.title,
+                candidate.artist ?: pending.artist,
+                match.score.toInt(),
+                candidate.source
+            )
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.identify_pending_retry_candidates)
+            .setMessage(R.string.identify_pending_retry_review)
+            .setItems(labels) { _, index ->
+                val candidate = matches[index].candidate
+                openTagEditor(
+                    pending.songId,
+                    candidate.title,
+                    candidate.artist,
+                    candidate.album,
+                    candidate.genre,
+                    candidate.year
+                )
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+            .colorButtons()
+    }
+
     private fun confirmRemovePending(item: IdentifyListItem) {
         val songId = item.songId ?: return
         MaterialAlertDialogBuilder(this)
@@ -452,7 +574,8 @@ private data class IdentifyListItem(
 private class IdentifyResultAdapter(
     private val onOpen: (IdentifyListItem) -> Unit,
     private val onPreview: (IdentifyListItem) -> Unit,
-    private val onDismiss: (IdentifyListItem) -> Unit
+    private val onDismiss: (IdentifyListItem) -> Unit,
+    private val onRetry: (IdentifyListItem) -> Unit
 ) : RecyclerView.Adapter<IdentifyResultAdapter.ViewHolder>() {
 
     private val items = mutableListOf<IdentifyListItem>()
@@ -489,11 +612,20 @@ private class IdentifyResultAdapter(
             }
         }
         holder.btnPreview.setOnClickListener { onPreview(item) }
+        holder.btnRetry.visibility = if (item.pending && item.songId != null) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+        holder.btnRetry.setOnClickListener {
+            if (item.pending && item.songId != null) onRetry(item)
+        }
     }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val title: TextView = view.findViewById(R.id.title)
         val detail: TextView = view.findViewById(R.id.detail)
         val btnPreview: MaterialButton = view.findViewById(R.id.btnPreview)
+        val btnRetry: MaterialButton = view.findViewById(R.id.btnRetry)
     }
 }
