@@ -761,9 +761,9 @@
     <string name="dj_vault_open_confirm">El baúl es privado. ¿Querés continuar a la pantalla de bloqueo?</string>
     <string name="dj_vault_open_continue">Continuar</string>
     <string name="dj_vault_open_denied">No está permitido abrir el baúl con esta acción.</string>
-    <string name="network_metadata_title">Metadatos online</string>
-    <string name="network_metadata_summary">Bloquea búsqueda de metadatos, portadas e identificación. La caché local sigue disponible.</string>
-    <string name="network_metadata_disabled">La red de metadatos está desactivada en Ajustes.</string>
+    <string name="network_metadata_title">Conexiones en línea</string>
+    <string name="network_metadata_summary">Bloquea las conexiones HTTP de metadatos, portadas, identificación, letras, scrobbling, IA y modelos. La caché local y la reproducción local siguen disponibles.</string>
+    <string name="network_metadata_disabled">Las conexiones en línea están desactivadas en Ajustes.</string>
     <string name="dj_session_enrich_cloud_consent">Solo se enviarán a NVIDIA AI los tags locales que ves abajo. No se envían resultados de búsquedas online, audio ni rutas; el título podría coincidir con el nombre local si no hay una etiqueta aparte. La sugerencia no se verifica automáticamente con catálogos musicales. ¿Querés continuar?</string>
     <string name="dj_session_enrich_cloud_unverified">Sugerencia de NVIDIA AI sin verificar con un catálogo musical. Podés usar «Buscar online» para contrastarla.</string>
     <string name="app_activity_title">Actividad</string>

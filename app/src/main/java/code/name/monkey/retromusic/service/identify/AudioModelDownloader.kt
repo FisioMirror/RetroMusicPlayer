@@ -17,6 +17,7 @@ package code.name.monkey.retromusic.service.identify
 import android.content.Context
 import android.os.StatFs
 import android.util.Log
+import code.name.monkey.retromusic.network.withNetworkPolicy
 import code.name.monkey.retromusic.service.tasks.TaskHandle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +60,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class AudioModelDownloader(private val context: Context) {
 
     private val client = OkHttpClient.Builder()
+        .withNetworkPolicy()
         .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .writeTimeout(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)

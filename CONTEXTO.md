@@ -75,6 +75,7 @@ Cerrar RetroMusicPlayer + TagFlow al 100%: integrar DJ IA, baúl, inventario com
 | E1 | Aviso doble scrobble (Pano instalado + nativo activo) | 🚧 | `PanoScrobblerDetector`, `hasDoubleScrobbleRisk()`, `avoid_double_scrobble`, UI en `ScrobbleSettingsFragment` |
 | A2 | Persistir descartes (skip/dismiss) | 🚧 | `PreferenceUtil.dismissedSongIds`, `TasteProfile.fromEvents()` filtra descartados |
 | K1-K3/N3 | Importación asistida (bloque Y) | 🚧 | `ImportAssistant`, diálogo conectado a `VaultPickerFragment`, selección/progreso/resultados, duplicados SHA-256 y destino baúl/biblioteca implementados en `30aeba2`; faltan build/tests CI y validación en dispositivo |
+| N14 | Corte de conexiones HTTP de la app | 🚧 | `NetworkPolicy` y `withNetworkPolicy()` aplicadas a los clientes HTTP fuera del POC de YouTube, incluido scrobbling, IA y modelos; `LrcUtils` bloquea `HttpURLConnection`. Falta CI/JUnit/dispositivo y auditoría de SDKs de terceros |
 
 ### ⛔ Bloqueados / Descartados
 

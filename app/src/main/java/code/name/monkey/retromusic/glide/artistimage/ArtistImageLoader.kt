@@ -18,6 +18,7 @@ import code.name.monkey.retromusic.network.AudioDbService
 import code.name.monkey.retromusic.network.DeezerService
 import code.name.monkey.retromusic.network.FanartTvService
 import code.name.monkey.retromusic.network.MusicBrainzService
+import code.name.monkey.retromusic.network.withNetworkPolicy
 import com.bumptech.glide.load.Options
 import com.bumptech.glide.load.model.ModelLoader
 import com.bumptech.glide.load.model.ModelLoader.LoadData
@@ -68,6 +69,7 @@ class Factory(
     )
 
     private val okHttp = OkHttpClient.Builder()
+        .withNetworkPolicy()
         .connectTimeout(TIMEOUT, TimeUnit.MILLISECONDS)
         .readTimeout(TIMEOUT, TimeUnit.MILLISECONDS)
         .writeTimeout(TIMEOUT, TimeUnit.MILLISECONDS)

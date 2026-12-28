@@ -105,6 +105,7 @@ interface AudioDbService {
         }
 
         fun createDefaultClient(): OkHttpClient = OkHttpClient.Builder()
+            .withNetworkPolicy()
             .connectTimeout(AUDIODB_TIMEOUT_S, TimeUnit.SECONDS)
             .readTimeout(AUDIODB_TIMEOUT_S, TimeUnit.SECONDS)
             .build()

@@ -29,6 +29,7 @@ Este permiso no se confunde con los modos visuales `DISCREET`, `BALANCED` y `COM
 - `PendingTagQueueRepository` rechaza entradas del baúl al encolar y purga las entradas persistidas con rutas canónicas al cargar; `RecommendationsActivity`, `AudioIdentifyActivity`, `TagAutomationActivity`, `ArtistMismatchScanRepository` e `IdentifyRepository` aplican filtros canónicos equivalentes.
 - `backup_rules.xml` y `data_extraction_rules.xml` excluyen bases de playlists/reproducción/historial/contadores, cola de etiquetas, huellas/duplicados, undo, actividad y cachés de metadatos/voz DJ.
 - `PreferenceUtil.networkMetadataEnabled` y los guards de `CoverArtService`/`MetadataRepository` impiden nuevas solicitudes online de metadatos/portadas/identificación/previews/letras cuando el usuario desactiva la preferencia, conservando sólo caché local.
+- N14 agrega `NetworkPolicy`, `NetworkPolicyInterceptor` y `OkHttpClient.Builder.withNetworkPolicy()` para aplicar el mismo corte a los clientes HTTP de la app fuera del POC de YouTube, incluidos scrobbling, IA, modelos, letras, portadas y Glide. `LrcUtils` bloquea `HttpURLConnection`; la política falla cerrado si no puede leer la preferencia. `NetworkPolicyTest` cubre bloqueo, permiso y fallo de preferencias.
 - `IdentifyRepository` usa `isVaultIdentificationFile`: sin `Context` o ante un error de canonicalización bloquea la identificación en lugar de permitir la subida; las rutas del baúl se detectan aunque el archivo ya no exista.
 - `MetadataRepository` guarda el contexto y sus overloads tipados usan `isVaultMetadataSong`: detecta `VaultSong`/IDs sintéticos y rutas canónicas del baúl, con fallo cerrado si no puede verificar el contexto.
 - `LyricsFragment` aplica un guard canónico a todas sus lecturas/acciones de letras; `LyricsOrchestrator` recibe contexto y preferencia de red para bloquear rutas del baúl y consultas remotas desactivadas.
@@ -37,7 +38,7 @@ Este permiso no se confunde con los modos visuales `DISCREET`, `BALANCED` y `COM
 
 ## Superficies que siguen pendientes
 
-Ya se aplicó presentación genérica o bloqueo de exportación en las superficies anteriores. Todavía falta auditar exhaustivamente la caché binaria de Glide y los logs de terceros, además de validar en dispositivo notificaciones, lockscreen, Android Auto, widgets, recents, letras, colas persistidas y exclusiones de backup con una pista real del baúl. No se debe marcar N12 como completo hasta esas pruebas.
+Ya se aplicó presentación genérica o bloqueo de exportación en las superficies anteriores. Todavía falta auditar exhaustivamente la caché binaria de Glide y los logs de terceros, además de validar en dispositivo notificaciones, lockscreen, Android Auto, widgets, recents, letras, colas persistidas y exclusiones de backup con una pista real del baúl. No se debe marcar N12 como completo hasta esas pruebas. N14 tampoco se declara completo: faltan CI/JUnit/dispositivo, la auditoría de red de SDKs de terceros y el alcance del POC de YouTube, que permanece fuera de esta pasada.
 
 ## Próximo orden recomendado
 

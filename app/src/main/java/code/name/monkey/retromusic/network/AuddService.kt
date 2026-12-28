@@ -27,6 +27,7 @@ class AuddService {
 
     constructor() {
         val client = OkHttpClient.Builder()
+            .withNetworkPolicy()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(45, TimeUnit.SECONDS)
             .writeTimeout(45, TimeUnit.SECONDS)

@@ -89,6 +89,7 @@ interface MusicBrainzService {
     companion object {
         operator fun invoke(): MusicBrainzService {
             val client = OkHttpClient.Builder()
+                .withNetworkPolicy()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .build()

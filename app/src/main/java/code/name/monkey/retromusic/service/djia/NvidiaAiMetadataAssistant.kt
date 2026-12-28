@@ -7,6 +7,7 @@ package code.name.monkey.retromusic.service.djia
 
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.network.HttpRateLimiter
+import code.name.monkey.retromusic.network.withNetworkPolicy
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,6 +39,7 @@ class NvidiaAiMetadataAssistant(
     private val keyProvider: NvidiaAiKeyProvider
 ) {
     private val client = OkHttpClient.Builder()
+        .withNetworkPolicy()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(50, TimeUnit.SECONDS)
         .callTimeout(60, TimeUnit.SECONDS)

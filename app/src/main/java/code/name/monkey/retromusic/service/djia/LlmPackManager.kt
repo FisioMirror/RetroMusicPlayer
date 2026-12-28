@@ -19,6 +19,7 @@ package code.name.monkey.retromusic.service.djia
 import android.content.Context
 import android.os.StatFs
 import android.util.Log
+import code.name.monkey.retromusic.network.withNetworkPolicy
 import code.name.monkey.retromusic.service.tasks.TaskHandle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -45,7 +46,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class LlmPackManager(private val context: Context) {
 
-    private val client = OkHttpClient()
+    private val client = OkHttpClient.Builder()
+        .withNetworkPolicy()
+        .build()
     private val downloadGuard = AtomicBoolean(false)
 
     /** true mientras hay una descarga en curso (para desactivar botones en la UI). */

@@ -48,6 +48,7 @@ fun headerInterceptor(context: Context): Interceptor {
 
 fun provideOkHttp(context: Context, cache: Cache): OkHttpClient {
     return OkHttpClient.Builder()
+        .withNetworkPolicy()
         .addNetworkInterceptor(logInterceptor())
         .addInterceptor(headerInterceptor(context))
         .connectTimeout(1, TimeUnit.SECONDS)

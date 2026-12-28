@@ -68,6 +68,7 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
 
     constructor() : this(
         OkHttpClient.Builder()
+            .withNetworkPolicy()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .build()
@@ -358,6 +359,7 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
 
         operator fun invoke(): CoverArtService = CoverArtService(
             OkHttpClient.Builder()
+                .withNetworkPolicy()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .build()

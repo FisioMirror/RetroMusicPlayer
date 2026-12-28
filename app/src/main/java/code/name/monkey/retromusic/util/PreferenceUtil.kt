@@ -183,7 +183,7 @@ object PreferenceUtil {
      */
     val lyricsRemoteEnabled get() = sharedPreferences.getBoolean("lyrics_remote_enabled", false)
 
-    /** N14: permite cortar las consultas online de metadatos, portadas e identificación. */
+    /** N14: corta las conexiones HTTP de metadatos, identificación, letras, scrobbling, IA y modelos. */
     val networkMetadataEnabled get() = sharedPreferences.getBoolean("network_metadata_enabled", true)
 
     /**

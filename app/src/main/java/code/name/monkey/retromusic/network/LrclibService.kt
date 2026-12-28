@@ -96,6 +96,7 @@ interface LrclibService {
                 chain.proceed(request)
             }
             val client = OkHttpClient.Builder()
+                .withNetworkPolicy()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .addInterceptor(userAgentInterceptor)
