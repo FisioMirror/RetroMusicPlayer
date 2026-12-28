@@ -45,12 +45,15 @@ interface RoomRepository {
     suspend fun isSongFavorite(context: Context, songId: Long): Boolean
     fun checkPlaylistExists(playListId: Long): LiveData<Boolean>
     fun getPlaylist(playlistId: Long): LiveData<PlaylistWithSongs>
+    /** DJ-A2: persiste features de audio con analyzer_version (Room v30). */
+    suspend fun upsertDjAudioFeatures(feature: DjAudioFeaturesEntity)
 }
 
 class RealRoomRepository(
     private val playlistDao: PlaylistDao,
     private val playCountDao: PlayCountDao,
-    private val historyDao: HistoryDao
+    private val historyDao: HistoryDao,
+    private val djAudioFeaturesDao: DjAudioFeaturesDao
 ) : RoomRepository {
     @WorkerThread
     override suspend fun createPlaylist(playlistEntity: PlaylistEntity): Long =
@@ -92,6 +95,10 @@ class RealRoomRepository(
 
         playlistDao.insertSongsToPlaylist(songs)
     }
+
+    @WorkerThread
+    override suspend fun upsertDjAudioFeatures(feature: DjAudioFeaturesEntity) =
+        djAudioFeaturesDao.upsert(feature)
 
     override fun getSongs(playListId: Long): LiveData<List<SongEntity>> =
         playlistDao.songsFromPlaylist(playListId)

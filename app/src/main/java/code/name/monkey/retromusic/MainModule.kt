@@ -178,7 +178,7 @@ private val roomModule = module {
     } bind VaultPlaybackOrigin::class
 
     single {
-        RealRoomRepository(get(), get(), get())
+        RealRoomRepository(get(), get(), get(), get<DjAudioFeaturesDao>())
     } bind RoomRepository::class
 }
 private val autoModule = module {

@@ -168,7 +168,8 @@ object DjIaEngine {
         playCountByName: Map<String, Int> = emptyMap(),
         featuresBySongId: Map<Long, MixAudioFeatures> = emptyMap(),
         artistFatigue: Map<String, Float> = emptyMap(),
-        playCountBySongId: Map<Long, Int> = emptyMap()
+        playCountBySongId: Map<Long, Int> = emptyMap(),
+        learnedWeights: Map<String, LearnedWeight> = emptyMap()
     ): MixResult {
         var lastArtist = -1L
         var lastAlbum = -1L
@@ -198,9 +199,11 @@ object DjIaEngine {
         val orderedCache = HashMap<Float, List<Song>>()
         fun ordered(targetEnergy: Float): List<Song> = orderedCache.getOrPut(targetEnergy) {
             remaining.map { song ->
-                song to (song.mixScore(rules, targetEnergy, featuresBySongId[song.id]) -
+                val baseScore = song.mixScore(rules, targetEnergy, featuresBySongId[song.id]) -
                     ArtistFatigueDecay.penaltyFor(artistFatigue, song.artistName) -
-                    deepCutBonus(song))
+                    deepCutBonus(song)
+                val artistMult = LearnedTasteWeights.multiplierFor(learnedWeights, song.artistName)
+                song to (baseScore * artistMult)
             }.sortedWith(
                 compareBy<Pair<Song, Float>> { -it.second }
                     .thenBy { pair ->

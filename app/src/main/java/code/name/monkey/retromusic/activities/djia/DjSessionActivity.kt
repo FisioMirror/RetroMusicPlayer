@@ -166,6 +166,8 @@ class DjSessionActivity : AppCompatActivity() {
     /** IDs de deep cuts y throwbacks de la sesión actual (calculadas en [rebuild]). */
     private var deepCutIds: Set<Long> = emptySet()
     private var throwbackIds: Set<Long> = emptySet()
+    /** Pesos de gusto aprendidos (N8/DJ-D1). Vacíos por defecto; se pueden ajustar con [adjustLearnedWeight]. */
+    private var learnedWeights: Map<String, LearnedWeight> = emptyMap()
     private var textToSpeech: TextToSpeech? = null
     private var textToSpeechReady = false
     private val djVoiceInput = registerForActivityResult(
@@ -328,6 +330,18 @@ class DjSessionActivity : AppCompatActivity() {
             .show()
     }
 
+    /** N8/DJ-D1: ajusta el peso aprendido de un artista (delta en -1..1). Influye en futuros mixes. */
+    fun adjustLearnedWeight(artist: String, delta: Float) {
+        if (artist.isBlank()) return
+        learnedWeights = LearnedTasteWeights.adjust(
+            current = learnedWeights,
+            key = artist,
+            displayName = artist,
+            delta = delta.coerceIn(-1f, 1f)
+        )
+        rebuild()
+    }
+
     override fun onResume() {
         super.onResume()
         updateAssistantContext()
@@ -483,7 +497,8 @@ class DjSessionActivity : AppCompatActivity() {
                     playCountByName = inputs.artistPlayCounts,
                     featuresBySongId = inputs.features,
                     artistFatigue = inputs.fatigue,
-                    playCountBySongId = inputs.songPlayCounts
+                    playCountBySongId = inputs.songPlayCounts,
+                    learnedWeights = learnedWeights
                 )
                 // DJ-B1: narrativa de bloques (título + justificación) en paralelo a mixBlocks.
                 // dayPart se pasa null: no hay franja horaria en el contexto de rebuild;

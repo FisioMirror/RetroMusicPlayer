@@ -72,6 +72,8 @@ interface Repository {
     suspend fun insertSongs(songs: List<SongEntity>)
     suspend fun checkPlaylistExists(playlistName: String): List<PlaylistEntity>
     suspend fun createPlaylist(playlistEntity: PlaylistEntity): Long
+    /** DJ-A2: persiste features de audio con analyzer_version (Room v30). */
+    suspend fun upsertDjAudioFeatures(feature: DjAudioFeaturesEntity)
     suspend fun fetchPlaylists(): List<PlaylistEntity>
     suspend fun deleteRoomPlaylist(playlists: List<PlaylistEntity>)
     suspend fun renameRoomPlaylist(playlistId: Long, name: String)
@@ -251,6 +253,9 @@ class RealRepository(
 
     override suspend fun createPlaylist(playlistEntity: PlaylistEntity): Long =
         roomRepository.createPlaylist(playlistEntity)
+
+    override suspend fun upsertDjAudioFeatures(feature: DjAudioFeaturesEntity) =
+        roomRepository.upsertDjAudioFeatures(feature)
 
     override suspend fun fetchPlaylists(): List<PlaylistEntity> = roomRepository.playlists()
 
