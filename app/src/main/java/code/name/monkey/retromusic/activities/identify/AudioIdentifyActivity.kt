@@ -38,8 +38,11 @@ import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
 import code.name.monkey.retromusic.service.djia.DjSurface
 import code.name.monkey.retromusic.service.tagflow.PreviewPlayer
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import code.name.monkey.retromusic.service.vault.VaultSong
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.service.tagflow.pickPreview
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import code.name.monkey.retromusic.util.PreferenceUtil
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
@@ -65,7 +68,13 @@ class AudioIdentifyActivity : AppCompatActivity() {
     private val pendingTags by inject<PendingTagQueueRepository>()
     private val adapter = IdentifyResultAdapter(
         onOpen = { result -> result.songId?.let { openTagEditor(it) } },
-        onPreview = { result -> previewTrack(result.title, result.artist) },
+        onPreview = { result ->
+            if (result.songId != null && VaultSong.isVaultId(result.songId)) {
+                showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
+            } else {
+                previewTrack(result.title, result.artist)
+            }
+        },
         onDismiss = { result -> confirmRemovePending(result) }
     )
     private var scanJob: Job? = null
@@ -111,7 +120,8 @@ class AudioIdentifyActivity : AppCompatActivity() {
         DjAssistantContextStore.update {
             it.copy(
                 surface = DjSurface.IDENTIFY,
-                audioUploadAuthorized = identifyKeys.canIdentifyWithAudd()
+                audioUploadAuthorized = identifyKeys.canIdentifyWithAudd(),
+                networkMetadataAuthorized = PreferenceUtil.networkMetadataEnabled
             )
         }
     }
@@ -125,6 +135,10 @@ class AudioIdentifyActivity : AppCompatActivity() {
         }
 
     private fun identifyUri(uri: Uri) {
+        if (!PreferenceUtil.networkMetadataEnabled) {
+            showToast(R.string.network_metadata_disabled, Toast.LENGTH_LONG)
+            return
+        }
         lifecycleScope.launch {
             val file = withContext(Dispatchers.IO) { copyToCache(uri) }
             if (file == null) {
@@ -192,6 +206,10 @@ class AudioIdentifyActivity : AppCompatActivity() {
     }
 
     private fun startMissingMetadataScan() {
+        if (!PreferenceUtil.networkMetadataEnabled) {
+            binding.tvStatus.text = getString(R.string.network_metadata_disabled)
+            return
+        }
         adapter.submit(emptyList())
         binding.btnCancelScan.isEnabled = true
         binding.btnScanMissing.isEnabled = false
@@ -199,9 +217,10 @@ class AudioIdentifyActivity : AppCompatActivity() {
             val candidates = songRepository.songs()
                 .filter(::isMissingMetadata)
                 .filterNot { song ->
-                    runCatching {
-                        VaultCryptoStore.isVaultFile(this@AudioIdentifyActivity, File(song.data))
-                    }.getOrDefault(false)
+                    song.isVaultContent() || VaultCryptoStore.isVaultPath(
+                        this@AudioIdentifyActivity,
+                        song.data
+                    )
                 }
                 .take(MAX_SCAN_SONGS)
             if (candidates.isEmpty()) {
@@ -287,6 +306,10 @@ class AudioIdentifyActivity : AppCompatActivity() {
     }
 
     private fun openTagEditor(songId: Long) {
+        if (VaultSong.isVaultId(songId)) {
+            showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
+            return
+        }
         startActivity(
             Intent(this, SongTagEditorActivity::class.java).putExtra(
                 AbsTagEditorActivity.EXTRA_ID,
@@ -405,7 +428,8 @@ class AudioIdentifyActivity : AppCompatActivity() {
         DjAssistantContextStore.update {
             it.copy(
                 surface = DjSurface.HOME,
-                audioUploadAuthorized = false
+                audioUploadAuthorized = false,
+                networkMetadataAuthorized = PreferenceUtil.networkMetadataEnabled
             )
         }
         super.onDestroy()

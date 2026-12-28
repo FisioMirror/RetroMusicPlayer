@@ -19,6 +19,7 @@ import code.name.monkey.retromusic.service.tagflow.ArtistMismatch
 import code.name.monkey.retromusic.service.tagflow.ArtistMismatchDismissStore
 import code.name.monkey.retromusic.service.tagflow.collect
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -112,11 +113,12 @@ class ArtistMismatchScanRepository(
     }
 
     private fun isScannable(song: Song): Boolean {
+        if (song.isVaultContent()) return false
         val path = song.data
         if (path.isBlank()) return false
         val file = File(path)
         if (!file.exists()) return false
-        return !VaultCryptoStore.isVaultFile(context, file)
+        return !VaultCryptoStore.isVaultPath(context, path)
     }
 
     private companion object {

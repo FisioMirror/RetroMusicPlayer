@@ -117,6 +117,7 @@ class MetadataRepository(
             metadataCache.put(key, it)
             return@withContext it
         }
+        if (!PreferenceUtil.networkMetadataEnabled) return@withContext null
 
         try {
             // limit=5 (el default del servicio es 1) para poder elegir por scoring.
@@ -247,6 +248,7 @@ class MetadataRepository(
             wordSyncCache.put(key, cached.second)
             return@withContext cached
         }
+        if (!PreferenceUtil.networkMetadataEnabled) return@withContext null
 
         // Orquestador remoto: LRCLIB (primario) → NetEase (fallback opt-in),
         // respetando lyricsRemoteEnabled y lyricsNetEaseFallback.

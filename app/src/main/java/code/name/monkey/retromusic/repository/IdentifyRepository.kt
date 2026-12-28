@@ -16,6 +16,7 @@ package code.name.monkey.retromusic.repository
 
 import android.content.Context
 import android.util.LruCache
+import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.network.AcoustidService
 import code.name.monkey.retromusic.network.AuddService
 import code.name.monkey.retromusic.network.CoverArtService
@@ -25,6 +26,7 @@ import code.name.monkey.retromusic.service.djia.MusicTextSimilarity
 import code.name.monkey.retromusic.service.identify.FingerprintService
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.TitleCleaner
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
@@ -124,6 +126,13 @@ class IdentifyRepository(
         }
         val cacheKey = "${file.absolutePath}:${file.lastModified()}"
         cache.get(cacheKey)?.let { return@withContext it.copy(fromCache = true) }
+        if (!PreferenceUtil.networkMetadataEnabled) {
+            return@withContext IdentifyResult(
+                ok = false,
+                error = context?.getString(R.string.network_metadata_disabled)
+                    ?: "La red de metadatos está desactivada."
+            )
+        }
         val primary = identifyPrimary(file)
         if (primary.ok) return@withContext primary
         val fallback = identifyText(file)
@@ -282,6 +291,12 @@ class IdentifyRepository(
         }
         val cacheKey = "${file.absolutePath}:${file.lastModified()}"
         candidateCache.get(cacheKey)?.let { return@withContext it }
+        if (!PreferenceUtil.networkMetadataEnabled) {
+            return@withContext IdentifyCandidatesResult(
+                error = context?.getString(R.string.network_metadata_disabled)
+                    ?: "La red de metadatos está desactivada."
+            )
+        }
         val primary = identifyPrimaryCandidates(file)
         if (primary.candidates.isNotEmpty()) return@withContext primary
         val fallback = textCandidates(file)
@@ -383,7 +398,7 @@ class IdentifyRepository(
     private fun isVault(file: File): Boolean {
         val ctx = context ?: return false
         return try {
-            VaultCryptoStore.isVaultFile(ctx, file)
+            VaultCryptoStore.isVaultPath(ctx, file.absolutePath)
         } catch (_: Exception) {
             true
         }

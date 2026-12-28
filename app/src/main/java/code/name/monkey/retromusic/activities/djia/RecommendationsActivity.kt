@@ -43,12 +43,13 @@ import code.name.monkey.retromusic.service.djia.TrackSimilarity
 import code.name.monkey.retromusic.service.tagflow.PreviewPlayer
 import code.name.monkey.retromusic.service.tagflow.normalizePreviewUrl
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import code.name.monkey.retromusic.service.vault.isVaultContent
+import code.name.monkey.retromusic.util.PreferenceUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
-import java.io.File
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -96,14 +97,16 @@ class RecommendationsActivity : AppCompatActivity() {
         binding.recycler.layoutManager = LinearLayoutManager(this)
         binding.recycler.adapter = adapter
         adapter.onPlay = { song ->
-            MusicPlayerRemote.openQueue(listOf(song), 0, true)
+            if (!song.isVaultContent()) {
+                MusicPlayerRemote.openQueue(listOf(song), 0, true)
+            }
         }
         adapter.onEdit = ::openTagEditor
         onlineAdapter.onPlay = ::playOnlinePreview
 
         binding.btnOnline.setOnClickListener { loadOnlineRecommendations() }
         binding.btnPlayAll.setOnClickListener {
-            val songs = adapter.recommendedSongs()
+            val songs = adapter.recommendedSongs().filterNot { it.isVaultContent() }
             if (songs.isEmpty()) return@setOnClickListener
             MusicPlayerRemote.openQueue(songs, 0, true)
         }
@@ -120,7 +123,7 @@ class RecommendationsActivity : AppCompatActivity() {
         }
 
     private fun openTagEditor(song: Song) {
-        if (VaultCryptoStore.isVaultFile(this, File(song.data))) {
+        if (song.isVaultContent() || VaultCryptoStore.isVaultPath(this, song.data)) {
             Toast.makeText(this, R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG).show()
             return
         }
@@ -169,7 +172,7 @@ class RecommendationsActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         val sevenDaysAgo = now - TimeUnit.DAYS.toMillis(7)
 
-        val songs = songRepository.songs()
+        val songs = songRepository.songs().filterNot { it.isVaultContent() }
         val songsById = songs.associateBy { it.id }
 
         val features = audioFeaturesDao.getAll()
@@ -184,7 +187,7 @@ class RecommendationsActivity : AppCompatActivity() {
         val current = MusicPlayerRemote.currentSong
         val seedProfile: TrackSimilarity.Profile?
         var seedSong: Song? = null
-        if (current.id > 0L) {
+        if (current.id > 0L && !current.isVaultContent()) {
             seedSong = current
             seedProfile = profilesBySongId[current.id] ?: profileOfSongOnly(current)
         } else {
@@ -251,6 +254,14 @@ class RecommendationsActivity : AppCompatActivity() {
         val seed = MusicPlayerRemote.currentSong
         if (seed.id <= 0L || seed.title.isBlank()) {
             Toast.makeText(this, R.string.dj_rec_online_seed, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (seed.isVaultContent() || VaultCryptoStore.isVaultPath(this, seed.data)) {
+            Toast.makeText(this, R.string.dj_rec_online_vault_blocked, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!PreferenceUtil.networkMetadataEnabled) {
+            Toast.makeText(this, R.string.network_metadata_disabled, Toast.LENGTH_LONG).show()
             return
         }
         binding.recycler.adapter = onlineAdapter

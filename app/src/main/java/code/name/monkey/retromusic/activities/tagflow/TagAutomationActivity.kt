@@ -45,6 +45,7 @@ import code.name.monkey.retromusic.service.tagflow.TagSnapshotCapture
 import code.name.monkey.retromusic.service.tagflow.TagSnapshotStore
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.retromusic.util.MusicUtil
 import com.google.android.material.button.MaterialButton
@@ -783,13 +784,10 @@ class TagAutomationActivity : AppCompatActivity() {
         return incomplete(song.title) || incomplete(song.artistName) || incomplete(song.albumName)
     }
 
-    private fun isVault(song: Song): Boolean = isVault(song.data)
+    private fun isVault(song: Song): Boolean = song.isVaultContent() || isVault(song.data)
 
-    private fun isVault(path: String): Boolean = try {
-        VaultCryptoStore.isVaultFile(applicationContext, File(path))
-    } catch (e: Exception) {
-        false
-    }
+    private fun isVault(path: String): Boolean =
+        VaultCryptoStore.isVaultPath(applicationContext, path)
 
     override fun onDestroy() {
         scanJob?.cancel()

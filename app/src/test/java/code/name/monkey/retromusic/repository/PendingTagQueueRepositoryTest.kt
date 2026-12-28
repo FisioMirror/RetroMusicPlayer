@@ -1,5 +1,7 @@
 package code.name.monkey.retromusic.repository
 
+import code.name.monkey.retromusic.service.vault.VaultSong
+import com.google.gson.Gson
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -10,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 class PendingTagQueueRepositoryTest {
@@ -65,6 +68,37 @@ class PendingTagQueueRepositoryTest {
 
         assertEquals(0, repository.count())
         assertTrue(repository.snapshot().isEmpty())
+    }
+
+    @Test
+    fun enqueueRechazaBaulPorPathYIdSintetico() = runBlocking {
+        val public = item(1L)
+        val vaultByPath = item(2L).copy(
+            path = File(RuntimeEnvironment.getApplication().filesDir, "vault/private.vault").absolutePath,
+            title = "Privada"
+        )
+        val vaultById = item(VaultSong.syntheticIdFor(7)).copy(title = "También privada")
+
+        assertTrue(repository.enqueue(public))
+        assertFalse(repository.enqueue(vaultByPath))
+        assertFalse(repository.enqueue(vaultById))
+        assertEquals(listOf(public.songId), repository.snapshot().map { it.songId })
+    }
+
+    @Test
+    fun cargaPurgaEntradasPrivadasPersistidas() = runBlocking {
+        val public = item(1L)
+        val vault = item(2L).copy(
+            path = File(RuntimeEnvironment.getApplication().filesDir, "vault/private.vault").absolutePath,
+            title = "Privada"
+        )
+        val queueFile = File(RuntimeEnvironment.getApplication().filesDir, "pending_tags.json")
+        queueFile.writeText(Gson().toJson(listOf(public, vault)))
+
+        val snapshot = PendingTagQueueRepository(RuntimeEnvironment.getApplication()).snapshot()
+
+        assertEquals(listOf(public.songId), snapshot.map { it.songId })
+        assertFalse(queueFile.readText().contains("Privada"))
     }
 
     private fun item(songId: Long) = PendingTagItem(

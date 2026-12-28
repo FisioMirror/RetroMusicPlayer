@@ -183,6 +183,9 @@ object PreferenceUtil {
      */
     val lyricsRemoteEnabled get() = sharedPreferences.getBoolean("lyrics_remote_enabled", false)
 
+    /** N14: permite cortar las consultas online de metadatos, portadas e identificación. */
+    val networkMetadataEnabled get() = sharedPreferences.getBoolean("network_metadata_enabled", true)
+
     /**
      * B5 — NetEase como fallback para letras + traducción: opt-in, default OFF.
      * Solo se consulta si [lyricsRemoteEnabled] está activo y LRCLIB no encontró nada.

@@ -7,6 +7,8 @@ package code.name.monkey.retromusic.repository
 
 import android.content.Context
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import code.name.monkey.retromusic.service.vault.VaultSong
 import code.name.monkey.retromusic.util.logE
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -50,13 +52,15 @@ data class PendingTagItem(
  */
 class PendingTagQueueRepository(context: Context) {
 
-    private val file = File(context.applicationContext.filesDir, FILE_NAME)
+    private val appContext = context.applicationContext
+    private val file = File(appContext.filesDir, FILE_NAME)
     private val mutex = Mutex()
     private val gson = Gson()
     private var items: MutableList<PendingTagItem>? = null
 
     /** Encola o actualiza el error de una canción. Devuelve false si ya estaba en cola. */
     suspend fun enqueue(item: PendingTagItem): Boolean = withContext(Dispatchers.IO) {
+        if (isVaultItem(item)) return@withContext false
         mutex.withLock {
             val current = loadLocked()
             val index = current.indexOfFirst { it.songId == item.songId }
@@ -112,9 +116,14 @@ class PendingTagQueueRepository(context: Context) {
             logE("pending tags queue ilegible, se reinicia (${e.javaClass.simpleName})")
             mutableListOf()
         }
-        items = loaded
-        return loaded
+        val sanitized = loaded.filterNot(::isVaultItem).toMutableList()
+        if (sanitized.size != loaded.size) saveLocked(sanitized)
+        items = sanitized
+        return sanitized
     }
+
+    private fun isVaultItem(item: PendingTagItem): Boolean =
+        VaultSong.isVaultId(item.songId) || VaultCryptoStore.isVaultPath(appContext, item.path)
 
     private fun saveLocked(current: List<PendingTagItem>) {
         try {

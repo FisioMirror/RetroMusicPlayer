@@ -15,6 +15,7 @@
 package code.name.monkey.retromusic.network
 
 import android.net.Uri
+import code.name.monkey.retromusic.util.PreferenceUtil
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +80,9 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
      */
     suspend fun searchTrackCandidates(title: String, artist: String): List<OnlineTrackCandidate> =
         withContext(Dispatchers.IO) {
-            if (title.isBlank()) return@withContext emptyList()
+            if (title.isBlank() || !PreferenceUtil.networkMetadataEnabled) {
+                return@withContext emptyList()
+            }
             val term = listOf(title, artist).filter(String::isNotBlank).joinToString(" ")
             buildList {
                 searchITunesTracks(term).forEach(::add)
@@ -92,6 +95,7 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
         title: String,
         artist: String? = null
     ): String? = withContext(Dispatchers.IO) {
+        if (!PreferenceUtil.networkMetadataEnabled) return@withContext null
         try {
             val candidates = LinkedHashMap<String, String>()
 
@@ -112,6 +116,7 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
     }
 
     suspend fun downloadImage(url: String): DownloadedImage? = withContext(Dispatchers.IO) {
+        if (!PreferenceUtil.networkMetadataEnabled) return@withContext null
         if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) {
             return@withContext null
         }
