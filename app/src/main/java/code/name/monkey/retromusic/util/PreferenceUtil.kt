@@ -176,6 +176,12 @@ object PreferenceUtil {
      */
     val djA1AdaptiveCrossfade get() = sharedPreferences.getBoolean(DJ_A1_ADAPTIVE_CROSSFADE, false)
 
+    /** DJ-A1: analizar en segundo plano intro/outro de la pista actual y la siguiente (nunca baúl). */
+    val djA1AutoAnalyze get() = sharedPreferences.getBoolean("dj_a1_auto_analyze", true)
+
+    /** DJ-A1: empezar el crossfade al inicio del silencio final y saltar el silencio inicial. */
+    val djA1TrimSilence get() = sharedPreferences.getBoolean("dj_a1_trim_silence", true)
+
     /**
      * B5 — Letras remotas: opt-in, default OFF. Si está activado, se buscan letras
      * en LRCLIB (primario) y, como fallback opcional, en NetEase (traducción).

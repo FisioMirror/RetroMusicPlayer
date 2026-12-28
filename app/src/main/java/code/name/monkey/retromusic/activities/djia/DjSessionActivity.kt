@@ -663,6 +663,7 @@ class DjSessionActivity : AppCompatActivity() {
                 }
             }
             result.onSuccess { merged ->
+                code.name.monkey.retromusic.service.djia.CrossfadeMarkerStore.invalidate(song.id)
                 binding.tvAnalysisStatus.text = ""
                 showSilenceResultDialog(song, merged)
             }.onFailure {
@@ -748,6 +749,7 @@ class DjSessionActivity : AppCompatActivity() {
                                 editedAt = System.currentTimeMillis()
                             )
                         }
+                        code.name.monkey.retromusic.service.djia.CrossfadeMarkerStore.invalidate(song.id)
                         showToast(getString(R.string.dj_a4_saved))
                     }
                 }

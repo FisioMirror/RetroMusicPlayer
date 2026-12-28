@@ -205,4 +205,23 @@
         android:title="@string/dj_a1_adaptive_crossfade_title"
         app:icon="@drawable/ic_mic" />
 
+    <!-- DJ-A1 — Transiciones con marcadores reales (requiere crossfade adaptativo). -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+        android:defaultValue="true"
+        android:dependency="dj_a1_adaptive_crossfade"
+        android:key="dj_a1_trim_silence"
+        android:layout="@layout/list_item_view_switch"
+        android:summary="@string/dj_a1_trim_silence_summary"
+        android:title="@string/dj_a1_trim_silence_title"
+        app:icon="@drawable/ic_mic" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+        android:defaultValue="true"
+        android:dependency="dj_a1_adaptive_crossfade"
+        android:key="dj_a1_auto_analyze"
+        android:layout="@layout/list_item_view_switch"
+        android:summary="@string/dj_a1_auto_analyze_summary"
+        android:title="@string/dj_a1_auto_analyze_title"
+        app:icon="@drawable/ic_mic" />
+
 </androidx.preference.PreferenceScreen>

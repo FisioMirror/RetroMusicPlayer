@@ -88,6 +88,16 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     private val statsRepository by inject<StatsRepository>()
 
     /** Lanza el selector de guardado para exportar la cápsula (ACTION_CREATE_DOCUMENT). */
+    /** C3: pedir el micrófono al activar la escena ambiente; si se niega, se apaga el switch. */
+    private val sceneMicPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) {
+                findPreference<androidx.preference.TwoStatePreference>("scene_ambient_enabled")?.isChecked = false
+                Toast.makeText(requireContext(), R.string.scene_ambient_permission_denied, Toast.LENGTH_LONG).show()
+            }
+            code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.reevaluate()
+        }
+
     private val exportCapsuleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             result.data?.data?.let { uri ->
@@ -157,6 +167,19 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         findPreference<Preference>(KEY_STATUS)?.isSelectable = false
         findPreference<Preference>(KEY_NOTE)?.isSelectable = false
         findPreference<Preference>(KEY_FALLBACK_STATUS)?.isSelectable = false
+
+        findPreference<Preference>("scene_ambient_enabled")?.setOnPreferenceChangeListener { _, value ->
+            if (value == true && androidx.core.content.ContextCompat.checkSelfPermission(
+                    requireContext(), android.Manifest.permission.RECORD_AUDIO
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                sceneMicPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+            }
+            Handler(Looper.getMainLooper()).post {
+                code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.reevaluate()
+            }
+            true
+        }
 
         findPreference<Preference>(KEY_DOWNLOAD)?.setOnPreferenceClickListener {
             if (!packManager.isDownloading) startDownload()

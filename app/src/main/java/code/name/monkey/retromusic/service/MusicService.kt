@@ -330,6 +330,14 @@ class MusicService : MediaBrowserServiceCompat(),
     private var isForeground = false
     override fun onCreate() {
         super.onCreate()
+        // C3: el factor de escena ambiente llega al reproductor activo (CrossFade o ExoPlayer).
+        code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.attach(this) { factor ->
+            when (val p = playbackManager.playback) {
+                is CrossFadePlayer -> p.ambientVolumeFactor = factor
+                is RetroExoPlayer -> p.ambientVolumeFactor = factor
+                else -> Unit
+            }
+        }
         val powerManager = getSystemService<PowerManager>()
         if (powerManager != null) {
             wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, javaClass.name)
@@ -387,6 +395,7 @@ class MusicService : MediaBrowserServiceCompat(),
     }
 
     override fun onDestroy() {
+        code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.detach()
         LocalBroadcastManager.getInstance(this).unregisterReceiver(widgetIntentReceiver)
         LocalBroadcastManager.getInstance(this).unregisterReceiver(updateFavoriteReceiver)
         unregisterReceiver(lockScreenReceiver)
@@ -1273,6 +1282,8 @@ class MusicService : MediaBrowserServiceCompat(),
                 songPlayCountHelper.notifyPlayStateChanged(isPlaying)
                 playingNotification?.setPlaying(isPlaying)
                 startForegroundOrNotify()
+                // C3: escena ambiente solo mientras suena y con la app visible.
+                code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.onPlayStateChanged(isPlaying)
             }
 
             FAVORITE_STATE_CHANGED -> {

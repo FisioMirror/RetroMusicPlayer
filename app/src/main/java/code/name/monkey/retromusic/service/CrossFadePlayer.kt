@@ -17,6 +17,7 @@ import code.name.monkey.retromusic.service.AudioFader.Companion.createFadeAnimat
 import code.name.monkey.retromusic.service.playback.Playback.PlaybackCallbacks
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.playbackUri
+import code.name.monkey.retromusic.service.djia.CrossfadeMarkerStore
 import code.name.monkey.retromusic.service.djia.DjAdaptiveCrossfade
 import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.djia.SilenceDetector
@@ -156,6 +157,11 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
     /** Factor de volumen de la escena ambiente (1.0f = sin atenuación). Se puede actualizar
      * desde [AmbientSceneController.currentVolumeFactor()] para aplicar C3 (escena ambiente). */
     var ambientVolumeFactor: Float = 1f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            // C3: aplicar en vivo salvo durante un crossfade (el fader ya usa el factor).
+            if (!isCrossFading) applyVolume(requestedVolume)
+        }
 
     override fun setVolume(vol: Float): Boolean {
         cancelFade()
@@ -306,7 +312,12 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
         if (PreferenceUtil.djA1AdaptiveCrossfade && PreferenceUtil.isCrossfadeEnabled) {
             // Usar los marcadores pasados explícitamente, o los marcadores pendientes
             // establecidos vía CrossFadeMarkerSource, o null si no hay datos.
+            // DJ-A1: marcadores reales de Room/análisis automático de la saliente y la entrante.
             val effectiveMarkers = markers ?: CrossFadeMarkerSource.markers
+                ?: CrossfadeMarkerStore.planMarkers(
+                    outgoing = loadedSongs[fadeOutMp]?.let { CrossfadeMarkerStore.cached(it.id) },
+                    incoming = loadedSongs[fadeInMp]?.let { CrossfadeMarkerStore.cached(it.id) }
+                )
             CrossFadeMarkerSource.markers = null // consumir y limpiar
             val plan = DjAdaptiveCrossfade.plan(
                 markers = effectiveMarkers,
@@ -392,7 +403,19 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
     }
 
     fun onDurationUpdated(progress: Int, total: Int) {
-        if (total > 0 && (total - progress).div(1000) == crossFadeDuration) {
+        // DJ-A1: con marcadores fiables, la transición arranca donde termina la música
+        // (inicio del silencio final) en vez de al final del archivo.
+        val adaptive = PreferenceUtil.djA1AdaptiveCrossfade && PreferenceUtil.isCrossfadeEnabled
+        val end = if (adaptive) {
+            val current = MusicPlayerRemote.currentSong
+            CrossfadeMarkerStore.ensure(context, current, MusicPlayerRemote.nextSong)
+            if (PreferenceUtil.djA1TrimSilence) {
+                CrossfadeMarkerStore.effectiveEndMs(
+                    CrossfadeMarkerStore.cached(current.id), total.toLong()
+                ).toInt()
+            } else total
+        } else total
+        if (total > 0 && !isCrossFading && (end - progress).div(1000) == crossFadeDuration) {
             getNextPlayer()?.let { player ->
                 val nextSong = MusicPlayerRemote.nextSong
                 // Switch to other player (Crossfade) only if next song exists
@@ -407,7 +430,16 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
                     }
                     nextDataSource = null
                     setDataSourceImpl(player, nextSong.playbackUri().toString(), nextSong) { success ->
-                        if (success) switchPlayer()
+                        if (success) {
+                            // DJ-A1: saltar el silencio inicial de la entrante (sin tocar el archivo).
+                            if (adaptive && PreferenceUtil.djA1TrimSilence) {
+                                val offset = CrossfadeMarkerStore.startOffsetMs(
+                                    CrossfadeMarkerStore.cached(nextSong.id)
+                                )
+                                if (offset > 0L) runCatching { player.seekTo(offset.toInt()) }
+                            }
+                            switchPlayer()
+                        }
                     }
 
                 }
