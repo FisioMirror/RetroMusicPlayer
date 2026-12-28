@@ -2,13 +2,14 @@
 <!--
   YouTube — Descarga de música (PoC, opt-in, sin tienda, sin claves de API).
   Strings nuevos en archivo propio (Regla: no tocar strings.xml).
+  N4: este archivo vive sólo en el flavor `normal` (fdroid no incluye YouTube).
 -->
 <resources>
     <!-- Pantalla de búsqueda y descarga -->
     <string name="action_youtube_download">Descargar de YouTube</string>
     <string name="yt_activity_title">Descargar de YouTube</string>
     <string name="yt_search_header">Buscar en YouTube</string>
-    <string name="yt_search_hint">Ej. Queen Bohemian Rhapsody</string>
+    <string name="yt_search_hint">Canción, artista o enlace de YouTube</string>
     <string name="yt_search_button">Buscar</string>
     <string name="yt_results_header">Resultados</string>
     <string name="yt_quality_header">Calidad de audio</string>
@@ -16,19 +17,31 @@
 
     <!-- Estados -->
     <string name="yt_status_ready">Listo</string>
+    <string name="yt_status_engine_ready">Listo · Motor: %1$s</string>
+    <string name="yt_status_content_desc">Estado de la descarga</string>
     <string name="yt_status_searching">Buscando…</string>
+    <string name="yt_status_resolving">Resolviendo enlace…</string>
     <string name="yt_status_results">%1$d resultados</string>
+    <string name="yt_status_resolved">Listo para descargar: %1$s</string>
     <string name="yt_status_downloading">Descargando: %1$s</string>
+    <string name="yt_status_enqueued">En cola: %1$s</string>
+    <string name="yt_status_processing">Procesando metadatos…</string>
+    <string name="yt_status_retrying">Reintentando (%1$d de %2$d)…</string>
     <string name="yt_status_select">Seleccioná una canción de la lista</string>
+    <string name="yt_unknown_title">Video de YouTube</string>
 
     <!-- Notificación del servicio de primer plano -->
     <string name="yt_notif_channel">Descargas de YouTube</string>
     <string name="yt_notif_channel_desc">Progreso de descargas de YouTube</string>
     <string name="yt_notif_title">Descarga de YouTube</string>
     <string name="yt_notif_starting">Iniciando…</string>
+    <string name="yt_notif_queued">%1$d en cola</string>
+    <string name="yt_notif_processing">Procesando metadatos…</string>
+    <string name="yt_notif_saved">Guardada en la biblioteca</string>
     <string name="yt_notif_complete">Descarga completa</string>
     <string name="yt_notif_downloading">Descargando… %1$d %%</string>
     <string name="yt_notif_error">Error: %1$s</string>
+    <string name="yt_notif_cancel">Cancelar</string>
 
     <!-- Errores -->
     <string name="yt_error_search_failed">No se pudo buscar en YouTube</string>
@@ -36,6 +49,15 @@
     <string name="yt_error_no_binaries">yt-dlp no disponible: faltan binarios en assets/yt-dlp/.</string>
     <string name="yt_error_download_failed">No se pudo descargar la canción</string>
     <string name="yt_error_processing">Error al procesar metadatos y portada</string>
+    <string name="yt_error_network">Sin conexión o error de red al descargar. Se reintentó automáticamente.</string>
+    <string name="yt_error_rate_limited">YouTube limitó los pedidos (429). Probá de nuevo en unos minutos.</string>
+    <string name="yt_error_server">YouTube respondió con un error de servidor. Probá de nuevo más tarde.</string>
+    <string name="yt_error_forbidden">YouTube rechazó la extracción (403/PoToken). Probá con otro video o actualizá el extractor.</string>
+    <string name="yt_error_extraction">No se pudo obtener la info del video: puede ser privado, con restricción de edad o no estar disponible.</string>
+    <string name="yt_error_no_stream">El video no tiene un stream de audio descargable.</string>
+    <string name="yt_error_disabled">La descarga de YouTube está desactivada. Activala en Ajustes › Avanzado.</string>
+    <string name="yt_error_network_disabled">Las conexiones en línea están bloqueadas en Ajustes › Avanzado.</string>
+    <string name="yt_error_http">Error HTTP %1$d al descargar.</string>
 
     <!-- Calidades de audio -->
     <string name="yt_quality_best">Mejor disponible</string>

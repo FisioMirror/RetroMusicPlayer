@@ -227,6 +227,8 @@ class HomeFragment :
 
     override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
         inflater.inflate(R.menu.menu_main, menu)
+        menu.findItem(R.id.action_youtube_download)?.isVisible =
+            MusicToolsLauncher.isAvailable(requireContext(), MusicToolsLauncher.Tool.YOUTUBE_DOWNLOAD)
         menu.removeItem(R.id.action_grid_size)
         menu.removeItem(R.id.action_layout_type)
         menu.removeItem(R.id.action_sort_order)

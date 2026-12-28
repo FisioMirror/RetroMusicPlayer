@@ -3,6 +3,7 @@
 **Rama verificada:** `vibe/dj-features-0cc467` @ `22db603` (28-dic-2026 03:3x UTC)
 **Autor:** Agente Lovable (auditoría; no cambia código)
 **Método:** cada punto se contrastó con `grep`/lectura del código en `app/src/main`, no sólo con la documentación. Donde la doc y el código discrepan, **manda el código**.
+**Actualización 28-dic 04:10 UTC (Agente Principal):** esta auditoría es una foto de `22db603`; entre las 03:45 y 04:00 UTC los agentes Lovable y el Agente Principal mergearon A1, A2/C6, B5, D1/J1/J2, E2/E3/E4/J6, F2/F4/N12 y el aislamiento del POC de YouTube (N2/N4/Y1). Se corrigen abajo sólo las filas verificadas contra el código actual (`bc4e13a`+): §0 CI, §4 F2/F4/N12/N14, §5 DJ-A2, §6 D1, §7 YouTube, §8 y §9. El resto de la tabla sigue siendo el diagnóstico de `22db603`.
 
 Leyenda: ✅ hecho en código (falta sólo validar) · 🟡 parcial · ❌ no existe en código · 📱 sólo verificable en dispositivo · 🔒 bloqueado por algo externo (key, OAuth, binarios)
 
@@ -21,10 +22,10 @@ Leyenda: ✅ hecho en código (falta sólo validar) · 🟡 parcial · ❌ no ex
 | A6 Fanart/TheAudioDB | verificado / falta UI | `ArtistImageLoader` usa ambos para la **foto** de artista; los modelos traen `artistbackground`/`hdmusiclogo` pero **ninguna pantalla los usa** | 🟡 thumbnail sí; fondos y logos ❌ |
 | C5 bandeja persistente | sí / no | `PendingTagQueueRepository` persiste (JSON, tope, excluye baúl) | ✅ persiste; **sin reintento/backoff** |
 | N6/N7 | aplicado / no | `loudnessGain()` en `CrossFadePlayer` (L167, 323, 490); `SleepTimerController` con fundido | ✅ en código; 📱 validar oído |
-| F4 PIN/`FLAG_SECURE` | verificado / pendiente | `VaultLock.kt` + `FLAG_SECURE` sólo en `VaultPickerFragment` | 🟡 sólo la pantalla del baúl; reproductor/letras con pista del baúl **no** tienen `FLAG_SECURE` |
+| F4 PIN/`FLAG_SECURE` | verificado / pendiente | `VaultLock.kt` + `VaultScreenSecurity` (`shouldSecure`/`apply`) en `AbsMusicServiceActivity` (`onResume`/`onServiceConnected`/`onPlayingMetaChanged`) y `VaultPickerFragment` conserva `FLAG_SECURE` al salir si suena una pista del baúl (`bed76e2`) | ✅ en código; 📱 falta validar en dispositivo |
 | StagingAssetDraft | existe / no existe | `service/staging/StagingAssetDraft.kt` existe | ✅ existe; actualizar la matriz 09 |
 | N14 corte global | no hay / hay | `NetworkPolicy` usado por 19 clientes HTTP | ✅ (ya reconciliado por Vibe en 11-online) |
-| CI | run `in_progress` / no checks | `.github/workflows/android.yml` sólo corre en **push/PR a `dev`**; ni `copilot-integracion` ni PR #1 lo disparan. `AGENTS.md` cita `build-apk.yml`, que **no existe** | explica el "no checks reported" |
+| CI | run `in_progress` / no checks | `.github/workflows/build-apk.yml` **sí existe** y es el workflow real (`workflow_dispatch` en cualquier rama + push a `dev`): corre `assembleNormalDebug`, `testNormalDebugUnitTest` y desde 28-dic también `assembleFdroidDebug` (aislamiento N4). `android.yml` sigue escuchando sólo push/PR a `dev` | el "no checks reported" aplica a `android.yml`; para la rama de trabajo hay que hacer `workflow_dispatch` (o push a `dev`). Los últimos runs fallaban en `compileNormalDebugUnitTestKotlin` por `ImportAssistantTest.kt` (Robolectric 4.16), corregido en `9aa2e12` |
 
 ---
 
@@ -75,12 +76,12 @@ Leyenda: ✅ hecho en código (falta sólo validar) · 🟡 parcial · ❌ no ex
 | ID | Estado | Evidencia / qué falta |
 |---|---|---|
 | F1/J7 mover al baúl | 🟡 | `MoveToVaultDialog` + `deleteOriginal` existen; verificar que borre **sólo** tras SHA-256 📱 |
-| F2 limpieza `vault-playback` | ❌ **riesgo real** | `VaultCryptoStore.clearPlaybackCache()` existe pero **no se llama desde ningún lado**: los descifrados quedan en `cacheDir` |
+| F2 limpieza `vault-playback` | ✅/📱 | `App.onCreate()` lanza `VaultCryptoStore.clearPlaybackCache(this)` en IO (`bed76e2`); test en `VaultCryptoStorePathTest`. Falta validar en dispositivo |
 | F2 crypto-erase/rotación | ❌ | |
-| F3/F4 | 🟡 | ver §0; falta `FLAG_SECURE` en reproductor/letras con pista del baúl y autobloqueo 📱 |
+| F3/F4 | ✅/📱 | `VaultScreenSecurity` en `AbsMusicServiceActivity` (`onResume`/`onServiceConnected`/`onPlayingMetaChanged`) + `VaultPickerFragment.onDestroyView` conserva `FLAG_SECURE` si sigue sonando el baúl; tests `VaultScreenSecurityTest` (`bed76e2`). Falta validar 📱 y letras/"¿Por qué suena?" si aplica |
 | F6 | ✅/📱 | `VaultBackupRepository` existe; doc de riesgo de desinstalación pendiente |
-| N12 fugas | 🟡📱 | 29 archivos usan `isVaultContent`; falta caché binaria de Glide y prueba real |
-| N14 pantalla "qué sale del teléfono" | ❌ | sólo el switch; no hay registro de salidas |
+| N12 fugas | ✅ en código/🟡📱 | `onPlayingMetaChanged` + `RoomRepository` no escriben pistas del baúl en historial/playcount; `HistoryDao`/`PlayCountDao` filtran filas legacy con `VAULT_ID_BASE` (`bed76e2`); test `VaultHistoryPrivacyTest`. Falta prueba real y caché binaria de Glide |
+| N14 pantalla "qué sale del teléfono" | 🟡 | el switch `network_metadata_enabled` **sí tiene UI** en `res/xml/pref_advanced.xml` + `OtherSettingsFragment.kt` ("Conexiones en línea") y `NetworkPolicy` bloquea clientes HTTP; **falta** el registro/pantalla de salidas ("qué sale del teléfono") |
 | I5 caché binaria con TTL | 🟡 | `MetadataDiskCache` sí; portadas no |
 
 ## 5. Reproductor, audio y DJ IA
@@ -93,7 +94,7 @@ Leyenda: ✅ hecho en código (falta sólo validar) · 🟡 parcial · ❌ no ex
 | G7/G8 backup ampliado | ❌ | |
 | DJ-A1 | 🟡 | §0: falta alimentar `CrossFadeMarkerSource.setMarkers()` desde `dj_audio_features`/`SilenceDetector` |
 | AmbientSceneController | ❌ | §0 |
-| DJ-A2 | 🟡 | falta `analyzer_version` (no existe en código) |
+| DJ-A2 | 🟡 | `analyzer_version` **ya existe** (`RoomMigrations.kt` L182 y entidad de features, Room v30); falta verificar que el análisis lo escriba/lean los consumidores |
 | DJ-PACK | 🟡 | SHA-256 sí; **sin reanudar descarga (Range), sin sólo-Wi-Fi, sin rollback** |
 | DJ-LLM `LlmEngine` | ❌ | la interfaz no existe |
 | DJ-B1/B2 | 🟡 | "Más como esta" sólo en `NowPlayingInsightDialog`; **no se puede guardar Smart Mix como playlist** |
@@ -114,7 +115,7 @@ Leyenda: ✅ hecho en código (falta sólo validar) · 🟡 parcial · ❌ no ex
 
 | ID | Estado | Evidencia / qué falta |
 |---|---|---|
-| D1/J1/J2 `origin` | ❌ | Room sigue en **v29**; no hay columna `origin` |
+| D1/J1/J2 `origin` | ✅ | Room **v30**: columna `origin` en `PlayEventEntity` L66 y `RoomMigrations.kt` L176 (`8b0df38`, Lovable-Stats); falta validar 📱 |
 | D2 período anterior / compartir | ❌ | |
 | D3 mood con confianza | ❌ | |
 | D4/F5 público/privado | 🟡 | exclusión del baúl en `PlayEventDao` y exportador; falta auditar todas las consultas |
@@ -128,24 +129,30 @@ Leyenda: ✅ hecho en código (falta sólo validar) · 🟡 parcial · ❌ no ex
 
 ## 7. Online, playlists y YouTube
 
-Todo lo de esta sección es **del Vibe Agent (T11/T12)** o está 🔒 por OAuth/proveedor. YouTube excluido. N3/K1-K3: implementado por Vibe con el diálogo (T2-T4); falta validar cabecera con `MediaExtractor`, y build/dispositivo.
+Todo lo de esta sección es **del Vibe Agent (T11/T12)** o está 🔒 por OAuth/proveedor. N3/K1-K3: implementado por Vibe con el diálogo (T2-T4); falta validar cabecera con `MediaExtractor`, y build/dispositivo.
+
+**POC YouTube (N2/N4/Y1 — Agente Principal, en curso 28-dic):**
+- **N4 aislamiento**: `youtube/**`, layout y `strings_youtube.xml` viven sólo en `app/src/normal`; `fdroid` tiene stubs y no depende de NewPipe (`normalImplementation`), menú/ajuste ocultos por `isYouTubeDownloadAvailable()`. CI agrega `assembleFdroidDebug`.
+- **Opt-in**: switch `youtube_download_enabled` (default OFF) en Avanzado; gate en Activity y Service.
+- **N2**: parser de enlaces (`watch?v=`, `youtu.be`, `/shorts/`, `/embed/`, `/live/`, `music.youtube.com`) + ACTION_SEND text/plain; cola secuencial; reintentos con backoff sólo para red/429/5xx; errores claros 403/PoToken/extracción/sin stream/red bloqueada; descarga a `.part` y rename; publicación en MediaStore `Music/RetroMusic/` (API 29+) o `MediaScannerConnection` (API <29/carpeta propia); permiso `POST_NOTIFICATIONS`; `NetworkPolicy` aplicada; versión del extractor visible.
+- **Pendiente**: CI verde + pruebas en Poco X4 Pro (búsqueda real, enlace, cola, archivo en biblioteca, permisos, Reintentos). Tests JVM puros en `app/src/testNormal/.../youtube/`.
 
 ## 8. Arquitectura
 
-Ninguno existe en código: `DjSessionState`, `PipelineEventBus`, `healthFlags`, `TrackAssetId`/`CanonicalWorkId`, `origin` (Room 29→30), `analyzer_version`, `LlmEngine`, presupuestos de recursos, graduación de confianza unificada. Todos ❌.
+`origin` (Room 29→30) y `analyzer_version` **ya existen** (ver §6 y §5, Lovable-Stats). Siguen ❌: `DjSessionState`, `PipelineEventBus`, `healthFlags`, `TrackAssetId`/`CanonicalWorkId`, `LlmEngine`, presupuestos de recursos, graduación de confianza unificada.
 
 ---
 
 ## 9. NUEVOS — puntos que no estaban en la lista
 
-1. **`clearPlaybackCache()` nunca se llama** (F2): fuga de audio descifrado del baúl en `cacheDir`. Prioridad alta de privacidad.
+1. **`clearPlaybackCache()` nunca se llama** (F2): ✅ corregido en `bed76e2` (`App.onCreate()` lo llama en IO).
 2. **`AmbientSceneController` no se instancia** y el tablero lo da por completo.
 3. **`CrossFadeMarkerSource.setMarkers()` no tiene llamadores**: DJ-A1 funciona "a ciegas".
 4. **Layouts de notificación custom sin uso** (código muerto) — G2.
-5. **CI no corre en las ramas de trabajo**: `android.yml` sólo escucha `dev`; además **no ejecuta tests JVM** (`testNormalDebugUnitTest`), sólo `lint` y `assemble`. Los 70 tests JVM nunca corren en CI.
-6. **`AGENTS.md` documenta `build-apk.yml` y el workflow id 463330553**, que no están en el repo.
+5. **CI no corre en las ramas de trabajo**: `android.yml` sólo escucha `dev`, pero **`build-apk.yml` sí existe** y se puede lanzar con `workflow_dispatch` sobre `vibe/dj-features-0cc467`; corre `assembleNormalDebug`, `assembleFdroidDebug` y `testNormalDebugUnitTest` (los tests JVM sí corren). Los runs de 03:4x fallaban por `ImportAssistantTest.kt` (corregido en `9aa2e12`); verificar el run nuevo.
+6. **`AGENTS.md` documenta `build-apk.yml` y el workflow id 463330553**: el workflow sí está en `.github/workflows/build-apk.yml`; el id 463330553 refiere a un run viejo de la UI de Actions, no a un archivo.
 7. **Room `exportSchema = false`**: sin esquemas exportados no se pueden escribir tests de migración para 29→30.
-8. **`FLAG_SECURE` sólo en la lista del baúl**: reproductor, letras y "¿Por qué suena?" con pista del baúl quedan capturables y aparecen en "recientes".
+8. **`FLAG_SECURE` sólo en la lista del baúl**: ✅ reproductor cubierto por `VaultScreenSecurity` en `AbsMusicServiceActivity` y N12 corta historial/playcount (`bed76e2`). Queda revisar letras/"¿Por qué suena?" si muestran pista del baúl.
 9. **Accesibilidad casi nula** en layouts (≈98 % sin `contentDescription`).
 10. **No hay UI para revisar/deshacer "descartados"** (A2), aunque persistan.
 11. **Smart Mix no se puede guardar como playlist** ni compartir.

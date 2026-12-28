@@ -342,18 +342,6 @@
             </intent-filter>
         </service>
 
-        <!-- YouTube downloader — FOREGROUND_SERVICE_DATA_SYNC para descargas largas de audio. -->
-        <service
-            android:name=".youtube.YouTubeDownloadService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync"
-            android:label="YouTube Download" />
-
-        <activity
-            android:name=".youtube.YouTubeDownloadActivity"
-            android:exported="false"
-            android:label="Descargar de YouTube" />
-
         <meta-data
             android:name="android.max_aspect"
             android:value="2.1" />

@@ -219,11 +219,13 @@ dependencies {
 
     implementation(libs.androidx.exoplayer)
 
-    // B6 — YouTube downloader: NewPipe Extractor para búsqueda sin API key (GPLv3, vía JitPack).
+    // B6/N4 — YouTube downloader (solo flavor `normal`; `fdroid` no incluye la dependencia).
+    // NewPipe Extractor para búsqueda/extracción sin API key (GPLv3, vía JitPack).
     // Coordenada verificada: com.github.teamnewpipe:NewPipeExtractor:v0.27.1 (JitPack)
     // o net.newpipe:extractor:0.27.1 (Maven Central). Requiere coreLibraryDesugaring para minSdk 24.
+    // Si se actualiza la versión, actualizar también YouTubeExtractorInfo.VERSION.
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
-    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
+    "normalImplementation"("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
 }
 
 fun getProperties(fileName: String): Properties? {

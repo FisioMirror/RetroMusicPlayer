@@ -100,6 +100,15 @@
             android:title="@string/network_metadata_title"
             app:icon="@drawable/ic_website" />
 
+        <!-- N4/Y1: opt-in de descarga de YouTube (PoC, solo flavor normal; en fdroid se oculta). -->
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="youtube_download_enabled"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/yt_pref_enabled_summary"
+            android:title="@string/yt_pref_enabled_title"
+            app:icon="@drawable/ic_queue_music" />
+
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
             android:key="tag_backup_export"
             android:layout="@layout/list_item_view"

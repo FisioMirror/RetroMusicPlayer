@@ -79,7 +79,8 @@ object YouTubePostProcessor {
         val lyricsText = try {
             LyricsOrchestrator(
                 remoteEnabled = PreferenceUtil.lyricsRemoteEnabled,
-                neteaseFallback = PreferenceUtil.lyricsNetEaseFallback
+                neteaseFallback = PreferenceUtil.lyricsNetEaseFallback,
+                networkEnabled = PreferenceUtil.networkMetadataEnabled
             ).fetchLyrics(
                 song = code.name.monkey.retromusic.model.Song(
                     id = -1,

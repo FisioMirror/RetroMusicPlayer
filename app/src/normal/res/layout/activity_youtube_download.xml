@@ -53,7 +53,7 @@
         android:layout_height="wrap_content"
         android:text="@string/yt_status_ready"
         android:layout_marginTop="8dp"
-        android:contentDescription="Estado de la descarga" />
+        android:contentDescription="@string/yt_status_content_desc" />
 
     <Spinner
         android:id="@+id/yt_quality_spinner"

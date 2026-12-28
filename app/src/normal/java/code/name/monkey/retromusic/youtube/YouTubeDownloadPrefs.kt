@@ -1,5 +1,9 @@
 package code.name.monkey.retromusic.youtube
 
+import android.content.Context
+import androidx.core.content.edit
+import androidx.preference.PreferenceManager
+import code.name.monkey.retromusic.YOUTUBE_DOWNLOAD_ENABLED
 import code.name.monkey.retromusic.util.PreferenceUtil
 
 /**
@@ -23,4 +27,16 @@ object YouTubeDownloadPrefs {
     /** Carpeta de destino de descargas (null = directorio privado de la app). */
     val youtubeDownloadFolder: String?
         get() = PreferenceUtil.youtubeDownloadFolder
+
+    /** N4: opt-in leído con un Context (misma default SharedPreferences que PreferenceUtil). */
+    fun isEnabled(context: Context): Boolean =
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .getBoolean(YOUTUBE_DOWNLOAD_ENABLED, false)
+
+    /** Activa o desactiva el opt-in de descarga de YouTube. */
+    fun setEnabled(context: Context, enabled: Boolean) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putBoolean(YOUTUBE_DOWNLOAD_ENABLED, enabled)
+        }
+    }
 }

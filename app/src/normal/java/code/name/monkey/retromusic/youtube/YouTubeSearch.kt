@@ -1,15 +1,14 @@
 package code.name.monkey.retromusic.youtube
 
 import android.util.Log
+import code.name.monkey.retromusic.network.withNetworkPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
@@ -17,10 +16,8 @@ import org.schabi.newpipe.extractor.downloader.Response as NewPipeResponse
 import org.schabi.newpipe.extractor.services.youtube.YoutubeService
 import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeSearchExtractor
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
-import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
-import java.io.IOException
 import java.util.LinkedHashMap
 import java.util.concurrent.TimeUnit
 
@@ -39,6 +36,9 @@ data class YouTubeSearchResult(
     val viewCount: Long?       // número de vistas (opcional)
 )
 
+/** Error de búsqueda/extracción con mensaje para la UI (N4: errores claros). */
+class YouTubeSearchException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
 /** Proveedor de búsqueda de YouTube. */
 interface YouTubeSearchProvider {
 
@@ -47,9 +47,16 @@ interface YouTubeSearchProvider {
      *
      * @param query texto de búsqueda (ej. "Queen Bohemian Rhapsody")
      * @param maxResults tope de resultados (default 20)
-     * @return lista de resultados, vacía si no hay coincidencias o error
+     * @return lista de resultados, vacía si no hay coincidencias
+     * @throws YouTubeSearchException si falló la búsqueda (red, timeout, extracción)
      */
     suspend fun search(query: String, maxResults: Int): List<YouTubeSearchResult>
+
+    /**
+     * Resuelve los metadatos de un video por su id (para enlaces directos, N2).
+     * Devuelve null si no se pudo resolver; la UI puede continuar con datos mínimos.
+     */
+    suspend fun resolveVideo(videoId: String): YouTubeSearchResult? = null
 }
 
 /** Resultado de una descarga de YouTube. */
@@ -74,6 +81,7 @@ data class YouTubeDownloadResult(
 private val newPipeHttp = OkHttpClient.Builder()
     .connectTimeout(15, TimeUnit.SECONDS)
     .readTimeout(30, TimeUnit.SECONDS)
+    .withNetworkPolicy()
     .build()
 
 /** Downloader de NewPipe adaptado a OkHttp. */
@@ -120,7 +128,7 @@ internal fun ensureNewPipeInitialized() {
     }
 }
 
-/** Tiempo máximo de espera para una búsqueda de YouTube. */
+/** Tiempo máximo de espera para una búsqueda o resolución de video de YouTube. */
 private const val SEARCH_TIMEOUT_MS = 20_000L
 
 /** Tipos de contenido que consideramos al buscar. */
@@ -151,10 +159,9 @@ class NewPipeSearchProvider : YouTubeSearchProvider {
                     val items = page.items
                     items.mapNotNull { item ->
                         if (item !is StreamInfoItem) return@mapNotNull null
-                        val url = item.url
-                        val id = extractYouTubeVideoId(url)
+                        val id = YouTubeInputParser.extractVideoId(item.url.orEmpty()) ?: return@mapNotNull null
                         val title = item.name
-                        if (id.isBlank() || title.isNullOrBlank()) return@mapNotNull null
+                        if (title.isNullOrBlank()) return@mapNotNull null
                         val thumbnails = item.thumbnails
                         val thumbnailUrl = thumbnails.firstOrNull()?.url
                         YouTubeSearchResult(
@@ -168,35 +175,44 @@ class NewPipeSearchProvider : YouTubeSearchProvider {
                     }.take(maxResults.coerceAtLeast(1))
                 }
             } catch (e: TimeoutCancellationException) {
-                // withTimeout lanza TimeoutCancellationException (subclase de
-                // CancellationException): es un fallo de red, no una cancelación del
-                // caller; se devuelve vacío igual que cualquier otro error.
                 Log.w("YouTubeSearch", "Búsqueda agotó ${SEARCH_TIMEOUT_MS}ms: $query", e)
-                emptyList()
+                throw YouTubeSearchException("Tiempo de espera agotado", e)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Búsqueda falló (sin red, YouTube cambió, etc.): devolvemos vacía sin romper la UI.
                 Log.w("YouTubeSearch", "Búsqueda falló: $query", e)
-                emptyList()
+                throw YouTubeSearchException(e.message ?: "Error de búsqueda", e)
             }
         }
     }
-}
 
-/**
- * Extrae el `videoId` de una URL de YouTube devuelta por NewPipe (ej.
- * `https://www.youtube.com/watch?v=VIDEO_ID&...`). Si no trae parámetro `v=`,
- * devuelve la URL tal cual (o vacía si es null).
- */
-private fun extractYouTubeVideoId(url: String?): String {
-    val param = "v="
-    return url?.let { u ->
-        val start = u.indexOf(param)
-        if (start >= 0) {
-            u.substring(start + param.length).takeWhile { it != '&' && it != '#' && it != '?' }
-        } else {
-            u
+    override suspend fun resolveVideo(videoId: String): YouTubeSearchResult? {
+        return withContext(Dispatchers.Default) {
+            try {
+                withTimeout(SEARCH_TIMEOUT_MS) {
+                    ensureNewPipeInitialized()
+                    val info = StreamInfo.getInfo(
+                        ServiceList.YouTube,
+                        YouTubeInputParser.watchUrl(videoId)
+                    )
+                    YouTubeSearchResult(
+                        videoId = videoId,
+                        title = info.name.orEmpty(),
+                        artist = info.uploaderName.orEmpty(),
+                        durationMs = info.duration,
+                        thumbnailUrl = info.thumbnails.firstOrNull()?.url,
+                        viewCount = info.viewCount
+                    )
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.w("YouTubeSearch", "Resolución agotó ${SEARCH_TIMEOUT_MS}ms: $videoId", e)
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("YouTubeSearch", "Resolución falló: $videoId", e)
+                null
+            }
         }
-    } ?: ""
+    }
 }

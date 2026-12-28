@@ -39,6 +39,7 @@ import code.name.monkey.retromusic.TAG_BACKUP_UNDO
 import code.name.monkey.retromusic.activities.TaskCenterActivity
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.installLanguageAndRecreate
+import code.name.monkey.retromusic.extensions.isYouTubeDownloadAvailable
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.fragments.LibraryViewModel
 import code.name.monkey.retromusic.fragments.ReloadType.HomeSections
@@ -128,6 +129,9 @@ class OtherSettingsFragment : AbsSettingsFragment() {
         AppCompatDelegate.getApplicationLocales().toLanguageTags().ifEmpty { "auto" }
             .let { PreferenceUtil.languageCode = it }
         addPreferencesFromResource(R.xml.pref_advanced)
+        // N4: la descarga de YouTube sólo existe en el flavor normal; en fdroid no se ofrece.
+        findPreference<Preference>("youtube_download_enabled")?.isVisible =
+            requireContext().isYouTubeDownloadAvailable()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
